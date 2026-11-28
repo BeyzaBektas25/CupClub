@@ -14,6 +14,8 @@ import {
   type Category,
 } from "../../services/products";
 import { apiRequest } from "../../services/api";
+import { getCampaigns, type Campaign } from "../../services/campaigns";
+import { createCampaign } from "../../services/campaigns";
 
 function CentralAdmin() {
   const [branches, setBranches] = useState<Branch[]>([]);
@@ -49,6 +51,22 @@ function CentralAdmin() {
   const [updatingProductId, setUpdatingProductId] = useState<number | null>(
     null,
   );
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [loadingCampaigns, setLoadingCampaigns] = useState(true);
+
+  const [showCampaignForm, setShowCampaignForm] = useState(false);
+  const [campaignTitle, setCampaignTitle] = useState("");
+  const [campaignDescription, setCampaignDescription] = useState("");
+  const [campaignType, setCampaignType] = useState("DISCOUNT_PERCENT");
+  const [campaignRuleType, setCampaignRuleType] = useState("DISCOUNT_PERCENT");
+  const [campaignRuleValue, setCampaignRuleValue] = useState("");
+  const [campaignMinCartAmount, setCampaignMinCartAmount] = useState("0");
+  const [campaignPriority, setCampaignPriority] = useState("0");
+  const [campaignStartDate, setCampaignStartDate] = useState("");
+  const [campaignEndDate, setCampaignEndDate] = useState("");
+  const [campaignCanCombine, setCampaignCanCombine] = useState(false);
+  const [campaignIsActive, setCampaignIsActive] = useState(true);
+  const [creatingCampaign, setCreatingCampaign] = useState(false);
 
   // Şubeleri yükle
   useEffect(() => {
@@ -168,6 +186,31 @@ function CentralAdmin() {
     fetchBranchProducts();
   }, [selectedBranchId]);
 
+  useEffect(() => {
+    const loadCampaigns = async () => {
+      const token = sessionStorage.getItem("access_token");
+
+      if (!token) {
+        setError("Oturum bilgisi bulunamadı.");
+        setLoadingCampaigns(false);
+        return;
+      }
+
+      try {
+        const data = await getCampaigns(token);
+        setCampaigns(data);
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "Kampanyalar yüklenemedi.",
+        );
+      } finally {
+        setLoadingCampaigns(false);
+      }
+    };
+
+    loadCampaigns();
+  }, []);
+
   // Yeni şube oluştur
   async function handleCreateBranch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -213,6 +256,72 @@ function CentralAdmin() {
     setDeletePassword("");
     setDeletingBranchId(branchId);
   }
+
+  const handleCreateCampaign = async () => {
+    const token = sessionStorage.getItem("access_token");
+
+    if (!token) {
+      setError("Oturum bilgisi bulunamadı.");
+      return;
+    }
+
+    if (
+      !campaignTitle.trim() ||
+      !campaignRuleValue.trim() ||
+      !campaignStartDate ||
+      !campaignEndDate
+    ) {
+      setError("Lütfen zorunlu kampanya alanlarını doldurun.");
+      return;
+    }
+
+    if (new Date(campaignEndDate) <= new Date(campaignStartDate)) {
+      setError("Kampanya bitiş tarihi başlangıç tarihinden sonra olmalıdır.");
+      return;
+    }
+
+    try {
+      setCreatingCampaign(true);
+      setError("");
+
+      await createCampaign(
+        {
+          title: campaignTitle.trim(),
+          description: campaignDescription.trim(),
+          campaign_type: campaignType,
+          priority: Number(campaignPriority),
+          can_combine: campaignCanCombine,
+          min_cart_amount: Number(campaignMinCartAmount),
+          start_date: new Date(campaignStartDate).toISOString(),
+          end_date: new Date(campaignEndDate).toISOString(),
+          is_active: campaignIsActive,
+          rule_type: campaignRuleType,
+          rule_value: campaignRuleValue,
+        },
+        token,
+      );
+
+      const updatedCampaigns = await getCampaigns(token);
+      setCampaigns(updatedCampaigns);
+
+      setCampaignTitle("");
+      setCampaignDescription("");
+      setCampaignRuleValue("");
+      setCampaignMinCartAmount("0");
+      setCampaignPriority("0");
+      setCampaignStartDate("");
+      setCampaignEndDate("");
+      setCampaignType("DISCOUNT_PERCENT");
+      setCampaignRuleType("DISCOUNT_PERCENT");
+      setCampaignCanCombine(false);
+      setCampaignIsActive(true);
+      setShowCampaignForm(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Kampanya oluşturulamadı.");
+    } finally {
+      setCreatingCampaign(false);
+    }
+  };
 
   // Şifre doğrulayarak şubeyi sil
   async function confirmDeleteBranch(branchId: number) {
@@ -628,6 +737,142 @@ function CentralAdmin() {
       <section>
         <h2>Kampanya Yönetimi</h2>
         <p>Kampanyaları oluştur ve yönet.</p>
+
+        <button
+          type="button"
+          onClick={() => setShowCampaignForm(!showCampaignForm)}
+        >
+          {showCampaignForm ? "Formu Kapat" : "Yeni Kampanya Oluştur"}
+        </button>
+
+        {showCampaignForm && (
+          <div>
+            <h3>Yeni Kampanya</h3>
+
+            <label>Kampanya Adı</label>
+            <input
+              value={campaignTitle}
+              onChange={(e) => setCampaignTitle(e.target.value)}
+              placeholder="Örn: Kahve Molası İndirimi"
+            />
+
+            <label>Açıklama</label>
+            <textarea
+              value={campaignDescription}
+              onChange={(e) => setCampaignDescription(e.target.value)}
+              placeholder="Kampanya açıklaması"
+            />
+
+            <label>Kampanya Türü</label>
+            <select
+              value={campaignType}
+              onChange={(e) => {
+                setCampaignType(e.target.value);
+                setCampaignRuleType(e.target.value);
+              }}
+            >
+              <option value="DISCOUNT_PERCENT">Yüzdesel İndirim</option>
+              <option value="DISCOUNT_FIXED">Sabit TL İndirimi</option>
+              <option value="COMBO_DISCOUNT">Kombin İndirimi</option>
+              <option value="FREE_ITEM">Ücretsiz Ürün</option>
+              <option value="FIRST_ORDER">İlk Sipariş İndirimi</option>
+            </select>
+
+            <label>İndirim Değeri</label>
+            <input
+              type="number"
+              min="0"
+              value={campaignRuleValue}
+              onChange={(e) => setCampaignRuleValue(e.target.value)}
+              placeholder="Örn: 30"
+            />
+
+            <label>Minimum Sepet Tutarı (TL)</label>
+            <input
+              type="number"
+              min="0"
+              value={campaignMinCartAmount}
+              onChange={(e) => setCampaignMinCartAmount(e.target.value)}
+            />
+
+            <label>Öncelik</label>
+            <input
+              type="number"
+              value={campaignPriority}
+              onChange={(e) => setCampaignPriority(e.target.value)}
+            />
+
+            <label>Başlangıç Tarihi</label>
+            <input
+              type="datetime-local"
+              value={campaignStartDate}
+              onChange={(e) => setCampaignStartDate(e.target.value)}
+            />
+
+            <label>Bitiş Tarihi</label>
+            <input
+              type="datetime-local"
+              value={campaignEndDate}
+              onChange={(e) => setCampaignEndDate(e.target.value)}
+            />
+
+            <label>
+              <input
+                type="checkbox"
+                checked={campaignCanCombine}
+                onChange={(e) => setCampaignCanCombine(e.target.checked)}
+              />
+              Diğer kampanyalarla birleştirilebilir
+            </label>
+
+            <label>
+              <input
+                type="checkbox"
+                checked={campaignIsActive}
+                onChange={(e) => setCampaignIsActive(e.target.checked)}
+              />
+              Kampanya aktif
+            </label>
+
+            <button
+              type="button"
+              onClick={handleCreateCampaign}
+              disabled={creatingCampaign}
+            >
+              {creatingCampaign ? "Kaydediliyor..." : "Kampanyayı Kaydet"}
+            </button>
+          </div>
+        )}
+
+        {loadingCampaigns ? (
+          <p>Kampanyalar yükleniyor...</p>
+        ) : campaigns.length === 0 ? (
+          <p>Henüz aktif kampanya bulunmuyor.</p>
+        ) : (
+          <div>
+            {campaigns.map((campaign) => (
+              <div key={campaign.id}>
+                <h3>{campaign.title}</h3>
+
+                <p>{campaign.description || "Açıklama bulunmuyor."}</p>
+
+                <p>Kampanya Türü: {campaign.campaign_type}</p>
+
+                <p>Minimum Sepet Tutarı: {campaign.min_cart_amount} TL</p>
+
+                <p>Öncelik: {campaign.priority}</p>
+
+                <p>Durum: {campaign.is_active ? "Aktif" : "Pasif"}</p>
+
+                {campaign.rules.map((rule) => (
+                  <p key={rule.id}>
+                    İndirim Kuralı: {rule.rule_type} - {rule.rule_value}
+                  </p>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );
