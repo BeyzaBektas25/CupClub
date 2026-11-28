@@ -25,14 +25,15 @@ export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 
   @Post('orders')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Müşteri sepetinden sunucu fiyat kontrolüyle sipariş oluşturur',
+    summary: 'Giriş yapmış müşterinin sepetinden sunucu fiyat kontrolüyle sipariş oluşturur',
   })
   @ApiBody({
     schema: {
       type: 'object',
       properties: {
-        userId: { type: 'number', example: 1 },
         branchId: { type: 'number', example: 1 },
         items: {
           type: 'array',
@@ -51,22 +52,27 @@ export class OrdersController {
           },
         },
       },
-      required: ['userId', 'branchId', 'items'],
+      required: ['branchId', 'items'],
     },
   })
   createOrder(
+    @Req() request: any,
     @Body()
     body: {
-      userId: number;
       branchId: number;
       items: {
-  productId: number;
-  quantity: number;
-  optionIds?: number[];
-}[];
+        productId: number;
+        quantity: number;
+        optionIds?: number[];
+      }[];
     },
   ) {
-    return this.ordersService.createOrder(body);
+    // Kullanıcı kimliği istekten değil, giriş token'ından alınır.
+    return this.ordersService.createOrder({
+      userId: request.user.id,
+      branchId: body.branchId,
+      items: body.items,
+    });
   }
 
   @Get('branches/:branchId/orders')
@@ -97,14 +103,14 @@ export class OrdersController {
     },
   })
   updateStatus(
-  @Param('orderId', ParseIntPipe) orderId: number,
-  @Body() body: { branchId: number; status: string },
-  @Req() request: any,
-) {
-  return this.ordersService.updateStatus(
-    orderId,
-    body.status,
-    request.user,
-  );
-}
+    @Param('orderId', ParseIntPipe) orderId: number,
+    @Body() body: { branchId: number; status: string },
+    @Req() request: any,
+  ) {
+    return this.ordersService.updateStatus(
+      orderId,
+      body.status,
+      request.user,
+    );
+  }
 }

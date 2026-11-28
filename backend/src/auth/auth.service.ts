@@ -50,6 +50,12 @@ export class AuthService {
     });
 
     await this.userRepo.save(user);
+        // Yeni kayıt olan herkes varsayılan olarak MÜŞTERİ rolü alır.
+    await this.userRepo.query(
+      `INSERT INTO "UserRoles" (user_id, role_id)
+       SELECT $1, id FROM "Roles" WHERE role_name = 'CUSTOMER'`,
+      [user.id],
+    );
 
     return {
       message: 'Kayıt başarılı',
