@@ -287,6 +287,18 @@ export class OrdersService {
     // Sipariş henüz puan kazanmamışsa (örneğin Pending iken iptal edildiyse) işlemi bozma
     }
   }
+      // Sipariş teslim edilince müşteriye puan ve damga kazandır.
+    if (saved.status === 'Delivered') {
+      try {
+        await this.loyaltyService.earnFromOrder(
+          saved.user_id,
+          saved.id,
+          Number(saved.final_amount),
+        );
+      } catch {
+        // Bu sipariş için puan daha önce işlendiyse işlemi bozma.
+      }
+    }
 
 
     this.ordersGateway.notifyOrderStatusChanged(
