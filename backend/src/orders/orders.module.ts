@@ -13,6 +13,7 @@ import { Product } from '../catalog/product.entity';
 
 import { Campaign, CampaignRule, Coupon } from '../campaigns/campaign.entity';
 import { LoyaltyModule } from '../loyalty/loyalty.module';
+import { CampaignsModule } from '../campaigns/campaigns.module';
 
 import { OrdersService } from './orders.service';
 import { OrdersController } from './orders.controller';
@@ -34,6 +35,7 @@ import { OrdersGateway } from './orders.gateway';
       Coupon,
     ]),
     LoyaltyModule,
+    CampaignsModule,
   ],
   controllers: [OrdersController],
   providers: [OrdersService, OrdersGateway],
