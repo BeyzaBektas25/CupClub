@@ -298,10 +298,29 @@ export class OrdersService {
           .orderBy('campaign.priority', 'DESC')
           .getMany();
 
+        const previousOrder = await orderRepo.findOne({
+          where: { user_id: data.userId },
+          select: { id: true },
+        });
 
-        const matchingCampaign = activeCampaigns.find(
-          (campaign) => totalAmount >= Number(campaign.min_cart_amount),
-        );
+        const hasPreviousOrder = previousOrder !== null;
+
+        const matchingCampaign = activeCampaigns.find((campaign) => {
+          if (totalAmount < Number(campaign.min_cart_amount)) {
+            return false;
+          }
+
+          const ruleType = campaign.rules?.[0]?.rule_type;
+
+          if (ruleType === 'FIRST_ORDER') {
+            return !hasPreviousOrder;
+          }
+
+          // Henüz siparişlerde desteklemediğimiz kampanya türlerini atla.
+          return (
+            ruleType === 'DISCOUNT_PERCENT' || ruleType === 'DISCOUNT_FIXED'
+          );
+        });
 
         if (matchingCampaign) {
           selectedCampaign = matchingCampaign;
@@ -320,7 +339,10 @@ export class OrdersService {
             throw new BadRequestException('Kampanya indirim kuralı geçersiz.');
           }
 
-          if (rule.rule_type === 'DISCOUNT_PERCENT') {
+          if (
+            rule.rule_type === 'DISCOUNT_PERCENT' ||
+            rule.rule_type === 'FIRST_ORDER'
+          ) {
             if (ruleValue > 100) {
               throw new BadRequestException(
                 'Yüzdelik indirim 100 değerinden büyük olamaz.',
