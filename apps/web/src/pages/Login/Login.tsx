@@ -32,7 +32,7 @@ function Login() {
       } else if (profile.roles.includes("SYSTEM_ADMIN")) {
         navigate("/system");
       } else if (profile.roles.includes("CUSTOMER")) {
-        navigate("/customer");
+        navigate("/branches");
       } else {
         setError("Bu kullanıcı için tanımlanmış bir panel bulunamadı.");
       }
