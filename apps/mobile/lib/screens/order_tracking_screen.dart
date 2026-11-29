@@ -17,6 +17,10 @@ class OrderTrackingScreen extends StatefulWidget {
 }
 
 class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
+  static const Color coffeeBrown = Color(0xFF79543A);
+  static const Color lightBrown = Color(0xFFD8C6B5);
+  static const Color backgroundColor = Color(0xFFFAF6F1);
+
   final SocketService _socketService = SocketService();
 
   late String _status;
@@ -77,19 +81,26 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const coffeeBrown = Color(0xFF79543A);
-    const lightBrown = Color(0xFFD8C6B5);
-    const backgroundColor = Color(0xFFFAF6F1);
-
     final isCancelled = _status == 'Cancelled';
 
     return Scaffold(
       backgroundColor: backgroundColor,
       appBar: AppBar(
-        title: const Text('Sipariş Takibi'),
         backgroundColor: backgroundColor,
         foregroundColor: coffeeBrown,
         elevation: 0,
+        automaticallyImplyLeading: false,
+        leading: IconButton(
+          tooltip: 'Geri',
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () {
+            Navigator.maybePop(context);
+          },
+        ),
+        title: const Text(
+          'Sipariş Takibi',
+          style: TextStyle(color: coffeeBrown, fontWeight: FontWeight.bold),
+        ),
       ),
       body: Center(
         child: SingleChildScrollView(
@@ -97,9 +108,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
           child: Column(
             children: [
               const Icon(Icons.coffee_rounded, size: 65, color: coffeeBrown),
-
               const SizedBox(height: 20),
-
               Text(
                 'Sipariş #${widget.orderId}',
                 style: const TextStyle(
@@ -108,9 +117,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                   color: coffeeBrown,
                 ),
               ),
-
               const SizedBox(height: 30),
-
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(
@@ -139,9 +146,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                         color: coffeeBrown,
                       ),
                     ),
-
                     const SizedBox(height: 12),
-
                     Text(
                       isCancelled
                           ? 'Bu sipariş iptal edilmiştir.'
@@ -150,9 +155,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 14, color: Colors.brown),
                     ),
-
                     const SizedBox(height: 42),
-
                     if (isCancelled)
                       const Icon(
                         Icons.cancel_outlined,
@@ -160,8 +163,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                         color: Colors.redAccent,
                       )
                     else
-                      _buildProgress(coffeeBrown, lightBrown),
-
+                      _buildProgress(),
                     const SizedBox(height: 12),
                   ],
                 ),
@@ -173,7 +175,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
     );
   }
 
-  Widget _buildProgress(Color coffeeBrown, Color lightBrown) {
+  Widget _buildProgress() {
     return Column(
       children: [
         LayoutBuilder(
@@ -207,7 +209,6 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                       }),
                     ),
                   ),
-
                   Row(
                     children: List.generate(_steps.length, (index) {
                       final isCompleted = index < _currentStep;
@@ -252,9 +253,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
             );
           },
         ),
-
         const SizedBox(height: 14),
-
         Row(
           children: List.generate(_stepLabels.length, (index) {
             final isReached = index <= _currentStep;
