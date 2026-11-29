@@ -1,4 +1,12 @@
-import { Entity, PrimaryGeneratedColumn, Column, OneToMany, ManyToOne, JoinColumn } from 'typeorm';
+
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  ManyToOne,
+  OneToMany,
+  JoinColumn,
+} from 'typeorm';
 
 @Entity('Campaigns')
 export class Campaign {
@@ -9,18 +17,23 @@ export class Campaign {
   title: string;
 
   @Column({ type: 'text', nullable: true })
-  description: string;
+  description: string | null;
 
   @Column({ length: 50 })
-  campaign_type: string; // 'PERCENTAGE' | 'FIXED_AMOUNT' | 'BUNDLE' | 'FREE_PRODUCT' | 'FIRST_ORDER'
+  campaign_type: string;
 
-  @Column({ default: 0 })
+  @Column({ type: 'int', default: 0 })
   priority: number;
 
   @Column({ default: false })
   can_combine: boolean;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2, default: 0 })
+  @Column({
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    default: 0,
+  })
   min_cart_amount: number;
 
   @Column({ type: 'timestamp' })
@@ -32,8 +45,14 @@ export class Campaign {
   @Column({ default: true })
   is_active: boolean;
 
+  @Column({ type: 'int', nullable: true })
+  branch_id: number | null;
+
   @OneToMany(() => CampaignRule, (rule) => rule.campaign)
   rules: CampaignRule[];
+
+  @OneToMany(() => Coupon, (coupon) => coupon.campaign)
+  coupons: Coupon[];
 }
 
 @Entity('CampaignRules')
@@ -63,17 +82,17 @@ export class Coupon {
   @Column()
   campaign_id: number;
 
-  @ManyToOne(() => Campaign)
+  @ManyToOne(() => Campaign, (campaign) => campaign.coupons)
   @JoinColumn({ name: 'campaign_id' })
   campaign: Campaign;
 
-  @Column({ length: 20, unique: true })
+  @Column({ length: 50, unique: true })
   coupon_code: string;
 
-  @Column({ default: 1 })
+  @Column({ type: 'int', default: 100 })
   usage_limit: number;
 
-  @Column({ default: 0 })
+  @Column({ type: 'int', default: 0 })
   used_count: number;
 
   @Column({ default: true })
