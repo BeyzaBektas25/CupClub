@@ -56,6 +56,8 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
   DateTime? _qrExpiresAt;
   String? _errorMessage;
 
+  String? _selectedQrRewardType;
+
   static const List<_Reward> _rewards = [
     _Reward(
       rewardType: 'TURKISH_COFFEE',
@@ -113,9 +115,17 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
     ),
   ];
 
+  _Reward get _selectedQrReward {
+    return _rewards.firstWhere(
+      (reward) => reward.rewardType == _selectedQrRewardType,
+      orElse: () => _rewards.first,
+    );
+  }
+
   @override
   void initState() {
     super.initState();
+    _selectedQrRewardType = _rewards.first.rewardType;
     _loadData();
   }
 
@@ -157,6 +167,7 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
 
         _branchProducts = products;
         _isLoading = false;
+        _errorMessage = null;
       });
     } catch (e) {
       if (!mounted) return;
@@ -262,15 +273,42 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
     }
   }
 
+  void _onQrRewardChanged(String? rewardType) {
+    if (rewardType == null) return;
+
+    setState(() {
+      _selectedQrRewardType = rewardType;
+      _qrToken = null;
+      _qrExpiresAt = null;
+      _errorMessage = null;
+    });
+  }
+
   Future<void> _generateQr() async {
+    final reward = _selectedQrReward;
+
+    if (_totalPoints < reward.pointsCost) {
+      _showMessage(
+        '${reward.name} ödülü için ${reward.pointsCost} puan gerekiyor.',
+      );
+      return;
+    }
+
     setState(() {
       _isGeneratingQr = true;
       _errorMessage = null;
+      _qrToken = null;
+      _qrExpiresAt = null;
     });
 
     try {
       final userId = await _authService.getCurrentUserId();
-      final result = await _apiService.generateRewardQr(userId);
+
+      // Backend endpoint'i rewardType parametresini zorunlu bekliyor.
+      final result = await _apiService.generateRewardQr(
+        userId,
+        reward.rewardType,
+      );
 
       final token =
           result['qr_code_token'] ?? result['qrToken'] ?? result['token'];
@@ -295,11 +333,31 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
         _isGeneratingQr = false;
       });
 
-      _showMessage('QR kod oluşturulamadı: $e');
+      _showMessage(_getFriendlyError(e));
     }
   }
 
+  String _getFriendlyError(Object error) {
+    final message = error.toString().replaceFirst('Exception: ', '');
+
+    if (message.contains('yeterli puan') || message.contains('Yeterli puan')) {
+      return 'Bu ödülü almak için yeterli puanın bulunmuyor.';
+    }
+
+    if (message.contains('Geçersiz ödül')) {
+      return 'Seçilen ödül şu anda kullanılamıyor.';
+    }
+
+    if (message.contains('401') || message.contains('Unauthorized')) {
+      return 'Oturumun sona ermiş. Lütfen tekrar giriş yap.';
+    }
+
+    return message;
+  }
+
   void _showMessage(String message) {
+    if (!mounted) return;
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
@@ -516,6 +574,9 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
   }
 
   Widget _buildQrSection() {
+    final selectedReward = _selectedQrReward;
+    final hasEnoughPoints = _totalPoints >= selectedReward.pointsCost;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
@@ -538,9 +599,57 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Ödül QR kodunu oluştur ve şubedeki görevliye göster.',
+            'Ödülünü seç, QR kodunu oluştur ve şubedeki görevliye göster.',
             textAlign: TextAlign.center,
             style: TextStyle(color: Colors.black54, fontSize: 13),
+          ),
+          const SizedBox(height: 18),
+          DropdownButtonFormField<String>(
+            initialValue: _selectedQrRewardType,
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: 'Almak istediğin ödül',
+              labelStyle: const TextStyle(color: brown),
+              filled: true,
+              fillColor: cream,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(13),
+                borderSide: const BorderSide(color: beige),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(13),
+                borderSide: const BorderSide(color: brown, width: 1.5),
+              ),
+            ),
+            items: _rewards.map((reward) {
+              return DropdownMenuItem<String>(
+                value: reward.rewardType,
+                child: Text(
+                  '${reward.name} - ${reward.pointsCost} puan',
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: brown, fontSize: 13),
+                ),
+              );
+            }).toList(),
+            onChanged: _isGeneratingQr ? null : _onQrRewardChanged,
+          ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              hasEnoughPoints
+                  ? 'Mevcut puanın: $_totalPoints'
+                  : 'Bu ödül için ${selectedReward.pointsCost} puan gerekiyor. Mevcut puanın: $_totalPoints',
+              style: TextStyle(
+                color: hasEnoughPoints ? brown : Colors.redAccent,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
           const SizedBox(height: 18),
           if (_qrToken != null) ...[
@@ -558,6 +667,11 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
               ),
             ),
             const SizedBox(height: 12),
+            Text(
+              '${selectedReward.name} ödül QR kodun',
+              style: const TextStyle(color: brown, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 5),
             const Text(
               'QR kodun tek kullanımlıktır.',
               style: TextStyle(color: brown, fontWeight: FontWeight.w600),
@@ -574,7 +688,9 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
-              onPressed: _isGeneratingQr ? null : _generateQr,
+              onPressed: _isGeneratingQr || !hasEnoughPoints
+                  ? null
+                  : _generateQr,
               icon: _isGeneratingQr
                   ? const SizedBox(
                       width: 18,
@@ -594,6 +710,7 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: brown,
+                disabledBackgroundColor: beige,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(

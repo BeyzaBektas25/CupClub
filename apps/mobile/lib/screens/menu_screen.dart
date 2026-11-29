@@ -64,9 +64,12 @@ class _MenuScreenState extends State<MenuScreen> {
   ];
 
   static const List<String> _popularProductNames = [
-    'brownie',
-    'pumpkin spice latte',
-    'matcha green latte',
+    'Brownie',
+    'Strawberry Matcha Latte',
+    'Pumpkin Spice Latte',
+    'Çilekli Muzlu Waffle',
+    'San Sebastian',
+    'Çilekli Milkshake',
   ];
 
   static const Map<String, List<String>> _dessertProductOrder = {
@@ -185,6 +188,8 @@ class _MenuScreenState extends State<MenuScreen> {
         .replaceAll('â', 'a')
         .replaceAll('î', 'i')
         .replaceAll('û', 'u')
+        .replaceAll(RegExp(r'[^a-z0-9 ]'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
   }
 
@@ -196,9 +201,7 @@ class _MenuScreenState extends State<MenuScreen> {
         .replaceAll(RegExp(r'^_+|_+$'), '');
   }
 
-  // --------------------------------------------------
   // ANA KATEGORİ EŞLEŞTİRMESİ
-  // --------------------------------------------------
 
   String _getMainCategory(BranchProduct item) {
     final categoryName = _normalize(item.product.category?.name ?? '');
@@ -258,9 +261,7 @@ class _MenuScreenState extends State<MenuScreen> {
     return 'Sıcak İçecekler';
   }
 
-  // --------------------------------------------------
   // ALT KATEGORİLER
-  // --------------------------------------------------
 
   String _getSubcategoryDisplayName(String name) {
     final parts = name.split(RegExp(r'[/|]'));
@@ -332,9 +333,7 @@ class _MenuScreenState extends State<MenuScreen> {
     return result;
   }
 
-  // --------------------------------------------------
   // ÜRÜN SIRALAMASI
-  // --------------------------------------------------
 
   int _getDessertProductRank(BranchProduct item) {
     final categoryName = _normalize(
@@ -346,7 +345,8 @@ class _MenuScreenState extends State<MenuScreen> {
 
     if (order == null) return 999;
 
-    final index = order.indexOf(productName);
+    final normalizedOrder = order.map(_normalize).toList();
+    final index = normalizedOrder.indexOf(productName);
 
     return index == -1 ? 999 : index;
   }
@@ -361,20 +361,17 @@ class _MenuScreenState extends State<MenuScreen> {
       final categoryOrderA = categoryA?.displayOrder ?? 999;
       final categoryOrderB = categoryB?.displayOrder ?? 999;
 
-      // Alt kategorilerin sırası değişmez.
       final categoryComparison = categoryOrderA.compareTo(categoryOrderB);
 
       if (categoryComparison != 0) {
         return categoryComparison;
       }
 
-      // Tatlılarda tanımlı ürün sırasını kendi içinde tersine çevir.
       if (_getMainCategory(a) == 'Tatlılar' &&
           _getMainCategory(b) == 'Tatlılar') {
         final rankA = _getDessertProductRank(a);
         final rankB = _getDessertProductRank(b);
 
-        // Sırası tanımlı ürünler, sırası tanımlı olmayanlardan önce gelir.
         if (rankA == 999 && rankB != 999) return 1;
         if (rankB == 999 && rankA != 999) return -1;
 
@@ -383,7 +380,6 @@ class _MenuScreenState extends State<MenuScreen> {
         }
       }
 
-      // Aynı alt kategorideki diğer ürünleri ters sırada göster.
       return b.productId.compareTo(a.productId);
     });
 
@@ -440,9 +436,7 @@ class _MenuScreenState extends State<MenuScreen> {
     });
   }
 
-  // --------------------------------------------------
   // FAVORİLER
-  // --------------------------------------------------
 
   Future<void> _toggleFavorite(BranchProduct item) async {
     if (!_favoritesLoaded) return;
@@ -478,31 +472,59 @@ class _MenuScreenState extends State<MenuScreen> {
     }
   }
 
-  // --------------------------------------------------
   // POPÜLER ÜRÜNLER
-  // --------------------------------------------------
+  //
+  // Önemli düzeltme:
+  // Hem aranan ürün adını hem API'den gelen ürün adını normalize ediyoruz.
+  // Böylece Türkçe karakterler nedeniyle ürün eşleşmesinin bozulması önlenir.
 
   List<BranchProduct> _getPopularProducts(List<BranchProduct> products) {
-    final activeProducts = products.where((item) => item.product.isActive);
+    final activeProducts = products
+        .where((item) => item.product.isActive)
+        .toList();
 
     final result = <BranchProduct>[];
+    final addedProductIds = <int>{};
 
     for (final popularName in _popularProductNames) {
-      final match = activeProducts.where(
-        (item) => _normalize(item.product.name) == popularName,
-      );
+      final normalizedTarget = _normalize(popularName);
 
-      if (match.isNotEmpty) {
-        result.add(match.first);
+      BranchProduct? match;
+
+      // Önce tam ürün adı eşleşmesini ara.
+      for (final item in activeProducts) {
+        final normalizedProductName = _normalize(item.product.name);
+
+        if (normalizedProductName == normalizedTarget) {
+          match = item;
+          break;
+        }
+      }
+
+      // Tam eşleşme bulunamazsa ürün adının devamındaki ek ifadeleri kontrol et.
+      // Bu kontrol yalnızca tam eşleşme bulunamadığında çalışır.
+      if (match == null) {
+        for (final item in activeProducts) {
+          final normalizedProductName = _normalize(item.product.name);
+
+          if (normalizedProductName.startsWith('$normalizedTarget ')) {
+            match = item;
+            break;
+          }
+        }
+      }
+
+      if (match != null && addedProductIds.add(match.productId)) {
+        result.add(match);
+      } else if (match == null) {
+        debugPrint('Popüler ürün API sonucunda bulunamadı: $popularName');
       }
     }
 
     return result;
   }
 
-  // --------------------------------------------------
   // ÜRÜN GÖRSELLERİ
-  // --------------------------------------------------
 
   String _getProductImagePath(BranchProduct item) {
     final name = _slug(item.product.name);
@@ -571,9 +593,7 @@ class _MenuScreenState extends State<MenuScreen> {
     );
   }
 
-  // --------------------------------------------------
   // ALERJEN BİLGİSİ
-  // --------------------------------------------------
 
   Widget _buildAllergenInfo(BranchProduct item) {
     final allergens = item.product.allergens?.trim();
@@ -594,7 +614,7 @@ class _MenuScreenState extends State<MenuScreen> {
               size: 15,
             ),
             const SizedBox(width: 4),
-            Text(
+            const Text(
               'Alerjen uyarısı',
               style: TextStyle(
                 color: brownColor,
@@ -620,9 +640,7 @@ class _MenuScreenState extends State<MenuScreen> {
     );
   }
 
-  // --------------------------------------------------
   // ÜRÜN ÖZELLEŞTİRME
-  // --------------------------------------------------
 
   Future<void> _openProductSheet(BranchProduct product) async {
     if (!product.isInStock) return;
@@ -664,9 +682,7 @@ class _MenuScreenState extends State<MenuScreen> {
     );
   }
 
-  // --------------------------------------------------
   // HEADER
-  // --------------------------------------------------
 
   Widget _buildHeader() {
     return ClipPath(
@@ -683,9 +699,9 @@ class _MenuScreenState extends State<MenuScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
+            const Text(
               'Menü',
-              style: const TextStyle(
+              style: TextStyle(
                 color: brownColor,
                 fontSize: 27,
                 fontWeight: FontWeight.bold,
@@ -739,9 +755,7 @@ class _MenuScreenState extends State<MenuScreen> {
     );
   }
 
-  // --------------------------------------------------
   // ANA KATEGORİLER
-  // --------------------------------------------------
 
   Widget _buildMainCategories() {
     return SizedBox(
@@ -782,9 +796,7 @@ class _MenuScreenState extends State<MenuScreen> {
     );
   }
 
-  // --------------------------------------------------
   // ALT KATEGORİLER
-  // --------------------------------------------------
 
   Widget _buildSubcategories(List<Category> categories) {
     if (categories.isEmpty) {
@@ -852,9 +864,7 @@ class _MenuScreenState extends State<MenuScreen> {
     );
   }
 
-  // --------------------------------------------------
   // BÖLÜM BAŞLIĞI
-  // --------------------------------------------------
 
   Widget _buildSectionTitle(String title, {String? subtitle}) {
     return Padding(
@@ -885,9 +895,7 @@ class _MenuScreenState extends State<MenuScreen> {
     );
   }
 
-  // --------------------------------------------------
   // FAVORİ BOŞ DURUMU
-  // --------------------------------------------------
 
   Widget _buildFavoriteEmptyState() {
     return Container(
@@ -924,9 +932,7 @@ class _MenuScreenState extends State<MenuScreen> {
     );
   }
 
-  // --------------------------------------------------
   // ÜRÜN KARTI
-  // --------------------------------------------------
 
   Widget _buildProductCard(BranchProduct item) {
     final product = item.product;
@@ -956,7 +962,6 @@ class _MenuScreenState extends State<MenuScreen> {
                 fit: StackFit.expand,
                 children: [
                   _buildProductImage(item),
-
                   Positioned(
                     top: 8,
                     right: 8,
@@ -981,7 +986,6 @@ class _MenuScreenState extends State<MenuScreen> {
                       ),
                     ),
                   ),
-
                   if (!item.isInStock)
                     Container(
                       color: Colors.black.withValues(alpha: 0.42),
@@ -998,8 +1002,6 @@ class _MenuScreenState extends State<MenuScreen> {
                 ],
               ),
             ),
-
-            // Bütün ürünlerde aynı yükseklikte beyaz bilgi alanı.
             SizedBox(
               height: 112,
               width: double.infinity,
@@ -1021,9 +1023,7 @@ class _MenuScreenState extends State<MenuScreen> {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-
                     if (hasAllergens) _buildAllergenInfo(item),
-
                     Row(
                       children: [
                         Expanded(
@@ -1082,9 +1082,7 @@ class _MenuScreenState extends State<MenuScreen> {
     );
   }
 
-  // --------------------------------------------------
   // ÜRÜN GRID
-  // --------------------------------------------------
 
   Widget _buildProductGrid(List<BranchProduct> products) {
     if (products.isEmpty) {
@@ -1117,9 +1115,7 @@ class _MenuScreenState extends State<MenuScreen> {
     );
   }
 
-  // --------------------------------------------------
   // FAVORİLER + POPÜLER ÜRÜNLER
-  // --------------------------------------------------
 
   Widget _buildHomeContent(List<BranchProduct> products) {
     var favorites = _sortProductsByMenuOrder(
@@ -1141,7 +1137,6 @@ class _MenuScreenState extends State<MenuScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildSectionTitle('Senin Favorilerin'),
-
         if (!_favoritesLoaded)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 20),
@@ -1151,20 +1146,16 @@ class _MenuScreenState extends State<MenuScreen> {
           _buildFavoriteEmptyState()
         else
           _buildProductGrid(favorites),
-
         _buildSectionTitle(
           'En Çok Sevilen Ürünler',
           subtitle: 'CupClub menüsünden öne çıkan lezzetler',
         ),
-
         _buildProductGrid(popularProducts),
       ],
     );
   }
 
-  // --------------------------------------------------
   // KATEGORİ İÇERİĞİ
-  // --------------------------------------------------
 
   Widget _buildCategoryContent(
     List<BranchProduct> products,
@@ -1181,17 +1172,13 @@ class _MenuScreenState extends State<MenuScreen> {
       children: [
         if (_selectedMainCategory != 'Atıştırmalıklar')
           _buildSubcategories(categories),
-
         _buildSectionTitle(_selectedMainCategory ?? 'Menü'),
-
         _buildProductGrid(filteredProducts),
       ],
     );
   }
 
-  // --------------------------------------------------
   // ALT NAVİGASYON
-  // --------------------------------------------------
 
   Widget _buildBottomNavigation() {
     return Container(
@@ -1332,9 +1319,7 @@ class _MenuScreenState extends State<MenuScreen> {
     );
   }
 
-  // --------------------------------------------------
   // BUILD
-  // --------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
@@ -1428,9 +1413,7 @@ class _MenuScreenState extends State<MenuScreen> {
   }
 }
 
-// --------------------------------------------------
 // ANA SAYFAYLA AYNI DALGA DESENİ
-// --------------------------------------------------
 
 class MenuWaveClipper extends CustomClipper<Path> {
   @override
@@ -1518,9 +1501,7 @@ class MenuWaveClipper extends CustomClipper<Path> {
   bool shouldReclip(covariant MenuWaveClipper oldClipper) => false;
 }
 
-// --------------------------------------------------
 // ÜRÜN ÖZELLEŞTİRME PENCERESİ
-// --------------------------------------------------
 
 class ProductCustomizationSheet extends StatefulWidget {
   final BranchProduct product;
@@ -1709,7 +1690,6 @@ class _ProductCustomizationSheetState extends State<ProductCustomizationSheet> {
         const Divider(color: Color(0xFFE9E2DC)),
         _buildGroupTitle(group),
         const SizedBox(height: 8),
-
         if (group.maxSelectable == 1 && group.isRequired)
           RadioGroup<int>(
             groupValue: selectedIds.isEmpty ? null : selectedIds.first,
@@ -1805,9 +1785,7 @@ class _ProductCustomizationSheetState extends State<ProductCustomizationSheet> {
           final groups = snapshot.data ?? [];
 
           final selectedOptions = _getSelectedOptions(groups);
-
           final total = _calculateTotal(selectedOptions);
-
           final hasValidSelections = _hasValidSelections(groups);
 
           return Padding(
@@ -1835,9 +1813,7 @@ class _ProductCustomizationSheetState extends State<ProductCustomizationSheet> {
                       ),
                     ),
                   ),
-
                   const SizedBox(height: 20),
-
                   Text(
                     widget.product.product.name,
                     style: const TextStyle(
@@ -1846,9 +1822,7 @@ class _ProductCustomizationSheetState extends State<ProductCustomizationSheet> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-
                   const SizedBox(height: 6),
-
                   Text(
                     '${widget.product.price.toStringAsFixed(2)} TL',
                     style: const TextStyle(
@@ -1856,9 +1830,7 @@ class _ProductCustomizationSheetState extends State<ProductCustomizationSheet> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-
                   const SizedBox(height: 16),
-
                   if (snapshot.connectionState == ConnectionState.waiting)
                     const Expanded(
                       child: Center(
@@ -1901,9 +1873,7 @@ class _ProductCustomizationSheetState extends State<ProductCustomizationSheet> {
                         children: groups.map(_buildOptionGroup).toList(),
                       ),
                     ),
-
                   const Divider(color: Color(0xFFE9E2DC)),
-
                   Row(
                     children: [
                       _buildQuantitySelector(),
@@ -1918,7 +1888,6 @@ class _ProductCustomizationSheetState extends State<ProductCustomizationSheet> {
                       ),
                     ],
                   ),
-
                   if (_showSelectionError && !hasValidSelections)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
@@ -1942,9 +1911,7 @@ class _ProductCustomizationSheetState extends State<ProductCustomizationSheet> {
                         ],
                       ),
                     ),
-
                   const SizedBox(height: 8),
-
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(

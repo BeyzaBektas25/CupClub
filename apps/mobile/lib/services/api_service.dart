@@ -140,6 +140,74 @@ class ApiService {
     }
   }
 
+  // Seçili şubede geçerli olan şube kampanyalarını ve genel kampanyaları getirir.
+  Future<List<Map<String, dynamic>>> getActiveCampaigns(int branchId) async {
+    final url = Uri.parse('${ApiConfig.baseUrl}/api/campaigns')
+        .replace(queryParameters: {'branchId': branchId.toString()});
+
+    final response = await http.get(url);
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final data = _decodeResponse(response);
+      throw _responseException(data, 'Kampanyalar alınamadı.');
+    }
+
+    if (response.body.isEmpty) {
+      return [];
+    }
+
+    final decoded = jsonDecode(response.body);
+
+    final List<dynamic> campaigns;
+
+    if (decoded is List) {
+      campaigns = decoded;
+    } else if (decoded is Map && decoded['data'] is List) {
+      campaigns = decoded['data'] as List;
+    } else {
+      throw Exception('Kampanya bilgileri beklenen formatta alınamadı.');
+    }
+
+    final result = campaigns
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+
+    // Şubeye özel kampanyalar genel kampanyalardan önce gösterilir.
+    result.sort((a, b) {
+      final aBranchId = _readNullableInt(a['branch_id'] ?? a['branchId']);
+      final bBranchId = _readNullableInt(b['branch_id'] ?? b['branchId']);
+
+      final aIsBranchSpecific = aBranchId == branchId;
+      final bIsBranchSpecific = bBranchId == branchId;
+
+      if (aIsBranchSpecific != bIsBranchSpecific) {
+        return aIsBranchSpecific ? -1 : 1;
+      }
+
+      final aPriority = _readInt(a['priority']);
+      final bPriority = _readInt(b['priority']);
+
+      final priorityCompare = aPriority.compareTo(bPriority);
+      if (priorityCompare != 0) {
+        return priorityCompare;
+      }
+
+      return _readInt(a['id']).compareTo(_readInt(b['id']));
+    });
+
+    return result;
+  }
+
+  int? _readNullableInt(dynamic value) {
+    if (value == null) return null;
+    if (value is int) return value;
+    return int.tryParse(value.toString());
+  }
+
+  int _readInt(dynamic value) {
+    return _readNullableInt(value) ?? 0;
+  }
+
   // Kupon kodunu backend üzerinde değerlendirir.
   Future<Map<String, dynamic>> evaluateCoupon({
     required double cartTotal,
@@ -180,13 +248,20 @@ class ApiService {
     throw _responseException(data, 'Sadakat bilgileri alınamadı.');
   }
 
-  // Kullanıcı için ödül QR kodu oluşturur.
-  Future<Map<String, dynamic>> generateRewardQr(int userId) async {
+  // Kullanıcı için seçilen ödül türüne göre QR kodu oluşturur.
+  Future<Map<String, dynamic>> generateRewardQr(
+    int userId,
+    String rewardType,
+  ) async {
     final url = Uri.parse(
       '${ApiConfig.baseUrl}/api/loyalty/qr/generate/$userId',
     );
 
-    final response = await http.post(url, headers: await _authHeaders());
+    final response = await http.post(
+      url,
+      headers: await _authHeaders(),
+      body: jsonEncode({'rewardType': rewardType}),
+    );
 
     final data = _decodeResponse(response);
 
