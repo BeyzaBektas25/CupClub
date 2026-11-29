@@ -1,9 +1,10 @@
+
 import {
   IsString,
   IsOptional,
-  IsNotEmpty,
-  IsNumber,
   IsBoolean,
+  IsInt,
+  IsNumber,
   IsDateString,
   Min,
   Max,
@@ -12,7 +13,6 @@ import {
 
 export class CreateCampaignDto {
   @IsString()
-  @IsNotEmpty()
   @MaxLength(150)
   title: string;
 
@@ -21,12 +21,11 @@ export class CreateCampaignDto {
   description?: string;
 
   @IsString()
-  @IsNotEmpty()
   @MaxLength(50)
   campaign_type: string;
 
   @IsOptional()
-  @IsNumber()
+  @IsInt()
   @Min(0)
   priority?: number;
 
@@ -49,13 +48,16 @@ export class CreateCampaignDto {
   @IsBoolean()
   is_active?: boolean;
 
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  branch_id?: number;
+
   @IsString()
-  @IsNotEmpty()
   @MaxLength(50)
   rule_type: string;
 
   @IsString()
-  @IsNotEmpty()
   @MaxLength(255)
   rule_value: string;
 }

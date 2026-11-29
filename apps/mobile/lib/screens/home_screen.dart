@@ -65,6 +65,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (token == null || token.isEmpty) return;
 
       final url = Uri.parse('${ApiConfig.baseUrl}/api/auth/me');
+
       final response = await http.get(
         url,
         headers: {'Authorization': 'Bearer $token'},
@@ -73,13 +74,17 @@ class _HomeScreenState extends State<HomeScreen> {
       if (response.statusCode != 200) return;
 
       final data = Map<String, dynamic>.from(jsonDecode(response.body));
+
       final userData = data['user'];
       if (userData is! Map) return;
 
       final user = Map<String, dynamic>.from(userData);
+
       final firstName = (user['first_name'] ?? user['firstName'] ?? '')
           .toString();
+
       final lastName = (user['last_name'] ?? user['lastName'] ?? '').toString();
+
       final fullName = '$firstName $lastName'.trim();
 
       if (!mounted) return;
@@ -94,11 +99,12 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _logout(BuildContext context) async {
-    await AuthService().logout();
+  // Çıkış işlemi
+  Future<void> _logout() async {
+    await _authService.logout();
     await BranchStorageService().clearBranchId();
 
-    if (!context.mounted) return;
+    if (!mounted) return;
 
     Navigator.pushAndRemoveUntil(
       context,
@@ -107,7 +113,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Artık yeni ekran açmıyoruz. Yalnızca seçili sekmeyi değiştiriyoruz.
+  // Alt navigasyon
   void _openHome() {
     setState(() => _selectedTab = 0);
   }
@@ -124,10 +130,16 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _selectedTab = 3);
   }
 
+  // Sadakat ekranı: aynı şube ve aynı sepet servisi aktarılır.
   void _openLoyalty() {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const LoyaltyScreen()),
+      MaterialPageRoute(
+        builder: (_) => LoyaltyScreen(
+          selectedBranch: widget.selectedBranch,
+          cartService: _cartService,
+        ),
+      ),
     );
   }
 
@@ -163,9 +175,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // --------------------------------------------------
   // ANA SAYFA
-  // --------------------------------------------------
 
   Widget _buildHeader() {
     return ClipPath(
@@ -448,11 +458,14 @@ class _HomeScreenState extends State<HomeScreen> {
         width: double.infinity,
         height: double.infinity,
         fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => _imagePlaceholder(),
+        errorBuilder: (context, error, stackTrace) {
+          return _imagePlaceholder();
+        },
       );
     }
 
     final uri = Uri.tryParse(path);
+
     final imageAddress = uri != null && uri.hasScheme
         ? path
         : '${ApiConfig.baseUrl}/${path.replaceFirst(RegExp(r'^/+'), '')}';
@@ -462,7 +475,9 @@ class _HomeScreenState extends State<HomeScreen> {
       width: double.infinity,
       height: double.infinity,
       fit: BoxFit.cover,
-      errorBuilder: (context, error, stackTrace) => _imagePlaceholder(),
+      errorBuilder: (context, error, stackTrace) {
+        return _imagePlaceholder();
+      },
     );
   }
 
@@ -603,9 +618,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // --------------------------------------------------
-  // ORTAK SEKME İÇERİKLERİ
-  // --------------------------------------------------
+  // SEKME İÇERİKLERİ
 
   Widget _buildSelectedPage() {
     switch (_selectedTab) {
@@ -632,7 +645,7 @@ class _HomeScreenState extends State<HomeScreen> {
           key: const ValueKey('profile-tab'),
           userName: _userName,
           onOpenLoyalty: _openLoyalty,
-          onLogout: () => _logout(context),
+          onLogout: _logout,
         );
 
       case 0:
@@ -641,9 +654,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // --------------------------------------------------
-  // TEK ALT NAVİGASYON
-  // --------------------------------------------------
+  // ALT NAVİGASYON
 
   Widget _buildBottomNavigation() {
     return Container(
@@ -755,7 +766,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-// Pembe alanın alt kenarı.
+// ANA SAYFA DALGALI PEMBE ALAN
+
 class WaveClipper extends CustomClipper<Path> {
   @override
   Path getClip(Size size) {
@@ -842,7 +854,8 @@ class WaveClipper extends CustomClipper<Path> {
   bool shouldReclip(covariant WaveClipper oldClipper) => false;
 }
 
-// Profil ekranı.
+// PROFİL EKRANI
+
 class ProfileScreen extends StatelessWidget {
   final String userName;
   final VoidCallback onOpenLoyalty;

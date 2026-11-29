@@ -1,3 +1,4 @@
+
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
@@ -11,7 +12,12 @@ import { ProductOptionGroup } from '../catalog/product-option-group.entity';
 import { BranchOptionPrice } from '../catalog/branch-option-price.entity';
 import { Product } from '../catalog/product.entity';
 
-import { Campaign, CampaignRule, Coupon } from '../campaigns/campaign.entity';
+import {
+  Campaign,
+  CampaignRule,
+  Coupon,
+} from '../campaigns/campaign.entity';
+
 import { LoyaltyModule } from '../loyalty/loyalty.module';
 import { CampaignsModule } from '../campaigns/campaigns.module';
 
@@ -38,6 +44,9 @@ import { OrdersGateway } from './orders.gateway';
     CampaignsModule,
   ],
   controllers: [OrdersController],
-  providers: [OrdersService, OrdersGateway],
+  providers: [
+    OrdersService,
+    OrdersGateway,
+  ],
 })
 export class OrdersModule {}

@@ -740,8 +740,7 @@ class _MyOrdersTabState extends State<_MyOrdersTab> {
 
     final canCancel = _cancellableStatuses.contains(status);
     final isCancelling = _cancellingOrderId == orderId;
-    final canTrack = status != 'Cancelled';
-
+    final canTrack = status != 'Cancelled' && status != 'Delivered';
     return Card(
       color: Colors.white,
       elevation: 1,

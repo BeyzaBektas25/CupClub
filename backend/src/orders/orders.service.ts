@@ -21,6 +21,8 @@ import {
   Coupon,
 } from '../campaigns/campaign.entity';
 
+import { CampaignsService } from '../campaigns/campaigns.service';
+
 import {
   LoyaltyAccount,
   LoyaltyTransaction,
@@ -46,6 +48,7 @@ export class OrdersService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly ordersGateway: OrdersGateway,
+    private readonly campaignsService: CampaignsService,
   ) {}
 
   // --------------------------------------------------
@@ -64,7 +67,10 @@ export class OrdersService {
       );
     }
 
-    if (!Array.isArray(data.items) || data.items.length === 0) {
+    if (
+      !Array.isArray(data.items) ||
+      data.items.length === 0
+    ) {
       throw new BadRequestException(
         'Sipariş sepeti boş olamaz.',
       );
@@ -72,16 +78,22 @@ export class OrdersService {
 
     return this.dataSource.transaction(async (manager) => {
       const orderRepo = manager.getRepository(Order);
+
       const orderItemOptionRepo =
         manager.getRepository(OrderItemOption);
+
       const branchProductRepo =
         manager.getRepository(BranchProduct);
+
       const optionGroupRepo =
         manager.getRepository(ProductOptionGroup);
+
       const branchOptionPriceRepo =
         manager.getRepository(BranchOptionPrice);
-      const couponRepo = manager.getRepository(Coupon);
-      const campaignRepo = manager.getRepository(Campaign);
+
+      const couponRepo =
+        manager.getRepository(Coupon);
+
       const couponRedemptionRepo =
         manager.getRepository(CouponRedemption);
 
@@ -94,7 +106,10 @@ export class OrdersService {
         options: OrderItemOption[];
       }[] = [];
 
-      // Ürün ve seçenek fiyatlarını backend üzerinden hesapla.
+      // ----------------------------------------------
+      // ÜRÜN VE SEÇENEK FİYATLARINI HESAPLA
+      // ----------------------------------------------
+
       for (const item of data.items) {
         if (
           !Number.isInteger(item.productId) ||
@@ -107,12 +122,14 @@ export class OrdersService {
           );
         }
 
-        const selectedOptionIds = item.optionIds ?? [];
+        const selectedOptionIds =
+          item.optionIds ?? [];
 
         if (
           !Array.isArray(selectedOptionIds) ||
           selectedOptionIds.some(
-            (id) => !Number.isInteger(id) || id <= 0,
+            (id) =>
+              !Number.isInteger(id) || id <= 0,
           ) ||
           new Set(selectedOptionIds).size !==
             selectedOptionIds.length
@@ -122,30 +139,38 @@ export class OrdersService {
           );
         }
 
-        const branchProduct = await branchProductRepo.findOne({
-          where: {
-            branch_id: data.branchId,
-            product_id: item.productId,
-          },
-        });
+        const branchProduct =
+          await branchProductRepo.findOne({
+            where: {
+              branch_id: data.branchId,
+              product_id: item.productId,
+            },
+          });
 
-        if (!branchProduct || !branchProduct.is_in_stock) {
+        if (
+          !branchProduct ||
+          !branchProduct.is_in_stock
+        ) {
           throw new BadRequestException(
             `Ürün (ID: ${item.productId}) bu şubede mevcut değil veya stokta yok.`,
           );
         }
 
         const groups = await optionGroupRepo.find({
-          where: { product_id: item.productId },
-          relations: { options: true },
+          where: {
+            product_id: item.productId,
+          },
+          relations: {
+            options: true,
+          },
         });
 
         const availableOptions = groups.flatMap(
           (group) => group.options ?? [],
         );
 
-        const selectedOptions = selectedOptionIds.map(
-          (optionId) => {
+        const selectedOptions =
+          selectedOptionIds.map((optionId) => {
             const option = availableOptions.find(
               (availableOption) =>
                 availableOption.id === optionId,
@@ -158,13 +183,14 @@ export class OrdersService {
             }
 
             return option;
-          },
-        );
+          });
 
         for (const group of groups) {
-          const selectedCount = selectedOptions.filter(
-            (option) => option.group_id === group.id,
-          ).length;
+          const selectedCount =
+            selectedOptions.filter(
+              (option) =>
+                option.group_id === group.id,
+            ).length;
 
           if (
             selectedCount < group.min_selectable ||
@@ -178,7 +204,8 @@ export class OrdersService {
 
         let optionsTotal = 0;
 
-        const orderItemOptions: OrderItemOption[] = [];
+        const orderItemOptions: OrderItemOption[] =
+          [];
 
         for (const option of selectedOptions) {
           const branchOptionPrice =
@@ -198,18 +225,26 @@ export class OrdersService {
 
           optionsTotal += additionalPrice;
 
-          const orderItemOption = new OrderItemOption();
+          const orderItemOption =
+            new OrderItemOption();
+
           orderItemOption.option_id = option.id;
+
           orderItemOption.additional_price =
             additionalPrice;
 
           orderItemOptions.push(orderItemOption);
         }
 
-        const basePrice = Number(branchProduct.price);
-        const unitPrice = basePrice + optionsTotal;
+        const basePrice = Number(
+          branchProduct.price,
+        );
+
+        const unitPrice =
+          basePrice + optionsTotal;
 
         const orderItem = new OrderItem();
+
         orderItem.product_id = item.productId;
         orderItem.quantity = item.quantity;
         orderItem.unit_price = unitPrice;
@@ -228,31 +263,64 @@ export class OrdersService {
 
       totalAmount = this.roundMoney(totalAmount);
 
-      // Kupon ve kampanya doğrulaması.
-      let discountAmount = 0;
-      let selectedCoupon: Coupon | null = null;
-      let selectedCampaign: Campaign | null = null;
+      // ----------------------------------------------
+      // KAMPANYA VE KUPON DEĞERLENDİRMESİ
+      // ----------------------------------------------
 
       const normalizedCouponCode =
         data.couponCode?.trim().toUpperCase();
 
+      const evaluation =
+        await this.campaignsService.evaluateCart(
+          totalAmount,
+          normalizedCouponCode,
+          undefined,
+          data.userId,
+          {
+            branchId: data.branchId,
+            items: data.items,
+          },
+        );
+
+      const discountAmount = this.roundMoney(
+        Number(evaluation.discountAmount ?? 0),
+      );
+
+      const finalAmount = this.roundMoney(
+        Math.max(
+          0,
+          totalAmount - discountAmount,
+        ),
+      );
+
+      if (
+        Number(evaluation.finalAmount) !==
+        finalAmount
+      ) {
+        throw new BadRequestException(
+          'Kampanya tutarı doğrulanamadı. Lütfen tekrar deneyin.',
+        );
+      }
+
+      // ----------------------------------------------
+      // KUPON KULLANIMINI TRANSACTION İÇİNDE KİLİTLE
+      // ----------------------------------------------
+
+      let selectedCoupon: Coupon | null = null;
+
       if (normalizedCouponCode) {
         selectedCoupon = await couponRepo
           .createQueryBuilder('coupon')
-          .setLock('pessimistic_write', undefined, [
-            'coupon',
-          ])
+          .setLock('pessimistic_write')
           .leftJoinAndSelect(
             'coupon.campaign',
             'campaign',
           )
-          .leftJoinAndSelect(
-            'campaign.rules',
-            'rules',
-          )
           .where(
             'LOWER(coupon.coupon_code) = LOWER(:couponCode)',
-            { couponCode: normalizedCouponCode },
+            {
+              couponCode: normalizedCouponCode,
+            },
           )
           .getOne();
 
@@ -263,7 +331,7 @@ export class OrdersService {
             selectedCoupon.usage_limit
         ) {
           throw new BadRequestException(
-            'Geçersiz veya kullanım limiti dolmuş kupon kodu.',
+            'Kupon artık kullanılamıyor.',
           );
         }
 
@@ -281,193 +349,48 @@ export class OrdersService {
           );
         }
 
-        const campaign = selectedCoupon.campaign;
-        selectedCampaign = campaign;
-
-        const now = new Date();
-
         if (
-          !campaign ||
-          !campaign.is_active ||
-          now < new Date(campaign.start_date) ||
-          now > new Date(campaign.end_date)
+          !selectedCoupon.campaign ||
+          selectedCoupon.campaign.id !==
+            evaluation.campaignId
         ) {
           throw new BadRequestException(
-            'Bu kuponun bağlı olduğu kampanya aktif değil.',
-          );
-        }
-
-        if (
-          totalAmount <
-          Number(campaign.min_cart_amount)
-        ) {
-          throw new BadRequestException(
-            `Bu kuponu kullanmak için sepet tutarı en az ${Number(campaign.min_cart_amount)} TL olmalıdır.`,
-          );
-        }
-
-        const rule = campaign.rules?.[0];
-
-        if (!rule) {
-          throw new BadRequestException(
-            'Kupon kampanyasının indirim kuralı tanımlanmamış.',
-          );
-        }
-
-        const ruleValue = Number(rule.rule_value);
-
-        if (
-          !Number.isFinite(ruleValue) ||
-          ruleValue < 0
-        ) {
-          throw new BadRequestException(
-            'Kampanya indirim kuralı geçersiz.',
-          );
-        }
-
-        if (rule.rule_type === 'DISCOUNT_PERCENT') {
-          if (ruleValue > 100) {
-            throw new BadRequestException(
-              'Yüzdelik indirim 100 değerinden büyük olamaz.',
-            );
-          }
-
-          discountAmount =
-            (totalAmount * ruleValue) / 100;
-        } else if (
-          rule.rule_type === 'DISCOUNT_FIXED'
-        ) {
-          discountAmount = ruleValue;
-        } else {
-          throw new BadRequestException(
-            'Bu kampanya türü sipariş kuponu olarak desteklenmiyor.',
-          );
-        }
-
-        discountAmount = this.roundMoney(
-          Math.min(discountAmount, totalAmount),
-        );
-      } else {
-        const now = new Date();
-
-        const activeCampaigns = await campaignRepo
-          .createQueryBuilder('campaign')
-          .leftJoinAndSelect(
-            'campaign.rules',
-            'rules',
-          )
-          .where('campaign.is_active = :isActive', {
-            isActive: true,
-          })
-          .andWhere('campaign.start_date <= :now', {
-            now,
-          })
-          .andWhere('campaign.end_date >= :now', {
-            now,
-          })
-          .orderBy('campaign.priority', 'DESC')
-          .getMany();
-
-        const previousOrder = await orderRepo.findOne({
-          where: { user_id: data.userId },
-          select: { id: true },
-        });
-
-        const hasPreviousOrder =
-          previousOrder !== null;
-
-        const matchingCampaign =
-          activeCampaigns.find((campaign) => {
-            if (
-              totalAmount <
-              Number(campaign.min_cart_amount)
-            ) {
-              return false;
-            }
-
-            const ruleType =
-              campaign.rules?.[0]?.rule_type;
-
-            if (ruleType === 'FIRST_ORDER') {
-              return !hasPreviousOrder;
-            }
-
-            return (
-              ruleType === 'DISCOUNT_PERCENT' ||
-              ruleType === 'DISCOUNT_FIXED'
-            );
-          });
-
-        if (matchingCampaign) {
-          selectedCampaign = matchingCampaign;
-
-          const rule = matchingCampaign.rules?.[0];
-
-          if (!rule) {
-            throw new BadRequestException(
-              'Kampanyanın indirim kuralı tanımlanmamış.',
-            );
-          }
-
-          const ruleValue = Number(rule.rule_value);
-
-          if (
-            !Number.isFinite(ruleValue) ||
-            ruleValue < 0
-          ) {
-            throw new BadRequestException(
-              'Kampanya indirim kuralı geçersiz.',
-            );
-          }
-
-          if (
-            rule.rule_type === 'DISCOUNT_PERCENT' ||
-            rule.rule_type === 'FIRST_ORDER'
-          ) {
-            if (ruleValue > 100) {
-              throw new BadRequestException(
-                'Yüzdelik indirim 100 değerinden büyük olamaz.',
-              );
-            }
-
-            discountAmount =
-              (totalAmount * ruleValue) / 100;
-          } else if (
-            rule.rule_type === 'DISCOUNT_FIXED'
-          ) {
-            discountAmount = ruleValue;
-          } else {
-            throw new BadRequestException(
-              'Bu kampanya türü siparişlerde desteklenmiyor.',
-            );
-          }
-
-          discountAmount = this.roundMoney(
-            Math.min(discountAmount, totalAmount),
+            'Kupon kampanyası doğrulanamadı.',
           );
         }
       }
 
-      const finalAmount = this.roundMoney(
-        Math.max(0, totalAmount - discountAmount),
-      );
+      // ----------------------------------------------
+      // SİPARİŞİ KAYDET
+      // ----------------------------------------------
 
       const order = orderRepo.create({
         order_number:
-          'CC-' + Date.now().toString().slice(-6),
+          'CC-' +
+          Date.now().toString().slice(-6),
+
         user_id: data.userId,
         branch_id: data.branchId,
-        campaign_id: selectedCampaign?.id ?? null,
+
+        campaign_id:
+          evaluation.campaignId ?? null,
+
         total_amount: totalAmount,
         discount_amount: discountAmount,
         final_amount: finalAmount,
+
         status: 'Pending',
+
         items: orderItems,
       });
 
-      const savedOrder = await orderRepo.save(order);
+      const savedOrder =
+        await orderRepo.save(order);
 
-      // Ürün seçeneklerini kaydedilen satırlara bağla.
+      // ----------------------------------------------
+      // ÜRÜN SEÇENEKLERİNİ KAYDET
+      // ----------------------------------------------
+
       for (const entry of optionsToSave) {
         const savedItem =
           savedOrder.items[entry.itemIndex];
@@ -487,7 +410,10 @@ export class OrdersService {
         );
       }
 
-      // Kupon kullanım kaydını oluştur.
+      // ----------------------------------------------
+      // KUPON KULLANIM KAYDI
+      // ----------------------------------------------
+
       if (selectedCoupon) {
         const redemption =
           couponRedemptionRepo.create({
@@ -496,20 +422,30 @@ export class OrdersService {
             user_id: data.userId,
           });
 
-        await couponRedemptionRepo.save(redemption);
+        await couponRedemptionRepo.save(
+          redemption,
+        );
 
         selectedCoupon.used_count += 1;
+
         await couponRepo.save(selectedCoupon);
       }
 
-      const completeOrder = await orderRepo.findOne({
-        where: { id: savedOrder.id },
-        relations: {
-          items: {
-            options: true,
+      // ----------------------------------------------
+      // TAM SİPARİŞ BİLGİSİNİ DÖNDÜR
+      // ----------------------------------------------
+
+      const completeOrder =
+        await orderRepo.findOne({
+          where: {
+            id: savedOrder.id,
           },
-        },
-      });
+          relations: {
+            items: {
+              options: true,
+            },
+          },
+        });
 
       if (!completeOrder) {
         throw new Error(
@@ -526,24 +462,31 @@ export class OrdersService {
   // --------------------------------------------------
 
   async getMyOrders(userId: number) {
-    if (!Number.isInteger(userId) || userId <= 0) {
+    if (
+      !Number.isInteger(userId) ||
+      userId <= 0
+    ) {
       throw new BadRequestException(
         'Geçersiz kullanıcı bilgisi.',
       );
     }
 
-    return this.dataSource.getRepository(Order).find({
-      where: { user_id: userId },
-      relations: {
-        items: {
-          product: true,
-          options: true,
+    return this.dataSource
+      .getRepository(Order)
+      .find({
+        where: {
+          user_id: userId,
         },
-      },
-      order: {
-        created_at: 'DESC',
-      },
-    });
+        relations: {
+          items: {
+            product: true,
+            options: true,
+          },
+        },
+        order: {
+          created_at: 'DESC',
+        },
+      });
   }
 
   // --------------------------------------------------
@@ -572,7 +515,9 @@ export class OrdersService {
             manager.getRepository(Order);
 
           const order = await orderRepo.findOne({
-            where: { id: orderId },
+            where: {
+              id: orderId,
+            },
             lock: {
               mode: 'pessimistic_write',
             },
@@ -627,7 +572,6 @@ export class OrdersService {
         },
       );
 
-    // Bildirim yalnızca transaction başarılı olduktan sonra gönderilir.
     this.ordersGateway.notifyOrderStatusChanged(
       cancelledOrder.id,
       cancelledOrder.branch_id,
@@ -653,19 +597,22 @@ export class OrdersService {
 
     const redemption =
       await redemptionRepo.findOne({
-        where: { order_id: orderId },
+        where: {
+          order_id: orderId,
+        },
         lock: {
           mode: 'pessimistic_write',
         },
       });
 
-    // Siparişte kupon kullanılmamışsa yapılacak işlem yok.
     if (!redemption) {
       return;
     }
 
     const coupon = await couponRepo.findOne({
-      where: { id: redemption.coupon_id },
+      where: {
+        id: redemption.coupon_id,
+      },
       lock: {
         mode: 'pessimistic_write',
       },
@@ -684,8 +631,6 @@ export class OrdersService {
 
     await couponRepo.save(coupon);
 
-    // Benzersiz (coupon_id, user_id) kaydının
-    // yeniden kullanılabilmesi için silinmesi gerekir.
     await redemptionRepo.remove(redemption);
   }
 
@@ -715,7 +660,6 @@ export class OrdersService {
         },
       });
 
-    // Sipariş henüz puan kazandırmadıysa işlem yapma.
     if (!earnTransaction) {
       return;
     }
@@ -733,7 +677,9 @@ export class OrdersService {
     }
 
     const account = await accountRepo.findOne({
-      where: { user_id: userId },
+      where: {
+        user_id: userId,
+      },
       lock: {
         mode: 'pessimistic_write',
       },
@@ -780,22 +726,26 @@ export class OrdersService {
   // --------------------------------------------------
 
   getBranchOrders(branchId: number) {
-    return this.dataSource.getRepository(Order).find({
-      where: { branch_id: branchId },
-      relations: {
-        items: {
-          product: true,
-          options: true,
+    return this.dataSource
+      .getRepository(Order)
+      .find({
+        where: {
+          branch_id: branchId,
         },
-      },
-      order: {
-        created_at: 'DESC',
-      },
-    });
+        relations: {
+          items: {
+            product: true,
+            options: true,
+          },
+        },
+        order: {
+          created_at: 'DESC',
+        },
+      });
   }
 
   // --------------------------------------------------
-  // ŞUBE DURUM GÜNCELLEMESİ
+  // ŞUBE SİPARİŞ DURUMU GÜNCELLEME
   // --------------------------------------------------
 
   async updateStatus(
@@ -824,7 +774,9 @@ export class OrdersService {
             manager.getRepository(Order);
 
           const order = await orderRepo.findOne({
-            where: { id: orderId },
+            where: {
+              id: orderId,
+            },
             lock: {
               mode: 'pessimistic_write',
             },
@@ -852,8 +804,6 @@ export class OrdersService {
           const savedOrder =
             await orderRepo.save(order);
 
-          // Şube tarafından iptal edilirse de
-          // kupon ve sadakat kayıtlarını geri al.
           if (status === 'Cancelled') {
             await this.releaseCouponForOrder(
               manager,
@@ -867,7 +817,6 @@ export class OrdersService {
             );
           }
 
-          // Sipariş ilk kez Delivered olduğunda puan ve damga kazan.
           if (
             status === 'Delivered' &&
             previousStatus !== 'Delivered'
@@ -877,6 +826,8 @@ export class OrdersService {
               savedOrder.user_id,
               savedOrder.id,
               Number(savedOrder.final_amount),
+              savedOrder.created_at,
+              savedOrder.branch_id,
             );
           }
 
@@ -894,7 +845,142 @@ export class OrdersService {
   }
 
   // --------------------------------------------------
-  // TAMAMLANAN SİPARİŞTEN PUAN VE DAMGA KAZAN
+  // İSTANBUL TARİH BİLGİSİ
+  // --------------------------------------------------
+
+  private getIstanbulWeekday(date: Date): number {
+    const weekday = new Intl.DateTimeFormat(
+      'en-US',
+      {
+        timeZone: 'Europe/Istanbul',
+        weekday: 'short',
+      },
+    ).format(date);
+
+    const weekdayMap: Record<string, number> = {
+      Mon: 1,
+      Tue: 2,
+      Wed: 3,
+      Thu: 4,
+      Fri: 5,
+      Sat: 6,
+      Sun: 7,
+    };
+
+    return weekdayMap[weekday] ?? 0;
+  }
+
+  // --------------------------------------------------
+  // HAFTA SONU EK PUANINI HESAPLA
+  // --------------------------------------------------
+
+  private async getWeekendBonusPoints(
+    manager: EntityManager,
+    orderAmount: number,
+    orderDate: Date,
+    branchId: number,
+  ): Promise<number> {
+    const weekday =
+      this.getIstanbulWeekday(orderDate);
+
+    if (weekday !== 6 && weekday !== 7) {
+      return 0;
+    }
+
+    const campaignRepo =
+      manager.getRepository(Campaign);
+
+    const campaigns = await campaignRepo.find({
+      where: {
+        is_active: true,
+      },
+      relations: {
+        rules: true,
+      },
+    });
+
+    const matchingCampaign = campaigns.find(
+      (campaign) => {
+        if (
+          campaign.branch_id !== null &&
+          campaign.branch_id !== branchId
+        ) {
+          return false;
+        }
+
+        if (
+          orderDate < new Date(campaign.start_date) ||
+          orderDate > new Date(campaign.end_date)
+        ) {
+          return false;
+        }
+
+        if (
+          orderAmount <
+          Number(campaign.min_cart_amount)
+        ) {
+          return false;
+        }
+
+        const bonusRule = campaign.rules?.find(
+          (rule) =>
+            rule.rule_type.toUpperCase() ===
+            'BONUS_POINTS',
+        );
+
+        if (!bonusRule) {
+          return false;
+        }
+
+        const weekdayRule =
+          campaign.rules?.find(
+            (rule) =>
+              rule.rule_type.toUpperCase() ===
+              'WEEKDAYS',
+          );
+
+        if (weekdayRule) {
+          const allowedDays =
+            weekdayRule.rule_value
+              .split(',')
+              .map((value) => Number(value.trim()));
+
+          if (!allowedDays.includes(weekday)) {
+            return false;
+          }
+        }
+
+        return true;
+      },
+    );
+
+    if (!matchingCampaign) {
+      return 0;
+    }
+
+    const bonusRule =
+      matchingCampaign.rules.find(
+        (rule) =>
+          rule.rule_type.toUpperCase() ===
+          'BONUS_POINTS',
+      );
+
+    const bonusPoints = Number(
+      bonusRule?.rule_value ?? 0,
+    );
+
+    if (
+      !Number.isInteger(bonusPoints) ||
+      bonusPoints <= 0
+    ) {
+      return 0;
+    }
+
+    return bonusPoints;
+  }
+
+  // --------------------------------------------------
+  // TESLİM EDİLEN SİPARİŞTEN PUAN VE DAMGA KAZAN
   // --------------------------------------------------
 
   private async earnLoyaltyForOrder(
@@ -902,6 +988,8 @@ export class OrdersService {
     userId: number,
     orderId: number,
     orderAmount: number,
+    orderDate: Date,
+    branchId: number,
   ) {
     const accountRepo =
       manager.getRepository(LoyaltyAccount);
@@ -917,13 +1005,14 @@ export class OrdersService {
         },
       });
 
-    // Aynı siparişten ikinci kez puan kazanılmasını önle.
     if (existingTransaction) {
       return;
     }
 
     let account = await accountRepo.findOne({
-      where: { user_id: userId },
+      where: {
+        user_id: userId,
+      },
       lock: {
         mode: 'pessimistic_write',
       },
@@ -937,9 +1026,20 @@ export class OrdersService {
       });
     }
 
-    const earnedPoints = Math.floor(
+    const basePoints = Math.floor(
       orderAmount * 0.1,
     );
+
+    const bonusPoints =
+      await this.getWeekendBonusPoints(
+        manager,
+        orderAmount,
+        orderDate,
+        branchId,
+      );
+
+    const earnedPoints =
+      basePoints + bonusPoints;
 
     const earnedStamps = 1;
 
@@ -958,11 +1058,13 @@ export class OrdersService {
         stamps_changed: earnedStamps,
       });
 
-    await transactionRepo.save(earnTransaction);
+    await transactionRepo.save(
+      earnTransaction,
+    );
   }
 
   // --------------------------------------------------
-  // YARDIMCI
+  // PARA HESAPLAMA YARDIMCISI
   // --------------------------------------------------
 
   private roundMoney(amount: number): number {

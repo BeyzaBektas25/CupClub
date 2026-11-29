@@ -1,17 +1,46 @@
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../models/branch.dart';
+import '../models/branch_product.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
+import '../services/cart_service.dart';
 
 class LoyaltyScreen extends StatefulWidget {
-  const LoyaltyScreen({super.key});
+  final Branch selectedBranch;
+  final CartService cartService;
+
+  const LoyaltyScreen({
+    super.key,
+    required this.selectedBranch,
+    required this.cartService,
+  });
 
   @override
   State<LoyaltyScreen> createState() => _LoyaltyScreenState();
 }
 
+class _Reward {
+  final String rewardType;
+  final String name;
+  final int pointsCost;
+  final List<String> productNames;
+
+  const _Reward({
+    required this.rewardType,
+    required this.name,
+    required this.pointsCost,
+    required this.productNames,
+  });
+}
+
 class _LoyaltyScreenState extends State<LoyaltyScreen> {
+  static const Color cream = Color(0xFFFCF5E9);
+  static const Color brown = Color(0xFF7A4A2F);
+  static const Color beige = Color(0xFFE9CCB4);
+  static const Color caramel = Color(0xFFD59E6C);
+
   final AuthService _authService = AuthService();
   final ApiService _apiService = ApiService();
 
@@ -21,71 +50,226 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
   int _totalPoints = 0;
   int _currentStamps = 0;
 
+  List<BranchProduct> _branchProducts = [];
+
   String? _qrToken;
   DateTime? _qrExpiresAt;
-
   String? _errorMessage;
+
+  static const List<_Reward> _rewards = [
+    _Reward(
+      rewardType: 'TURKISH_COFFEE',
+      name: 'Türk Kahvesi',
+      pointsCost: 100,
+      productNames: ['turk kahvesi', 'turk kahvesi sade'],
+    ),
+    _Reward(
+      rewardType: 'FILTER_COFFEE',
+      name: 'Filtre Kahve',
+      pointsCost: 100,
+      productNames: ['filtre kahve', 'filter coffee'],
+    ),
+    _Reward(
+      rewardType: 'ESPRESSO',
+      name: 'Espresso',
+      pointsCost: 100,
+      productNames: ['espresso'],
+    ),
+    _Reward(
+      rewardType: 'ICED_AMERICANO',
+      name: 'Iced Americano',
+      pointsCost: 150,
+      productNames: ['iced americano', 'buzlu americano'],
+    ),
+    _Reward(
+      rewardType: 'APPLE_COOKIE',
+      name: 'Elmalı Kurabiye',
+      pointsCost: 150,
+      productNames: ['elmali kurabiye', 'apple cookie'],
+    ),
+    _Reward(
+      rewardType: 'BROWNIE',
+      name: 'Brownie',
+      pointsCost: 200,
+      productNames: ['brownie'],
+    ),
+    _Reward(
+      rewardType: 'CHERRY_BROWNIE',
+      name: 'Vişneli Brownie',
+      pointsCost: 200,
+      productNames: ['visneli brownie', 'cherry brownie'],
+    ),
+    _Reward(
+      rewardType: 'ICED_LATTE',
+      name: 'Iced Latte',
+      pointsCost: 200,
+      productNames: ['iced latte', 'buzlu latte'],
+    ),
+    _Reward(
+      rewardType: 'ICED_MOCHA',
+      name: 'Iced Mocha',
+      pointsCost: 200,
+      productNames: ['iced mocha', 'buzlu mocha'],
+    ),
+  ];
 
   @override
   void initState() {
     super.initState();
-    _loadLoyaltyAccount();
+    _loadData();
   }
 
-  Future<void> _loadLoyaltyAccount() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
+  String _normalize(String value) {
+    return value
+        .toLowerCase()
+        .replaceAll('ı', 'i')
+        .replaceAll('ğ', 'g')
+        .replaceAll('ü', 'u')
+        .replaceAll('ş', 's')
+        .replaceAll('ö', 'o')
+        .replaceAll('ç', 'c')
+        .replaceAll(RegExp(r'[^a-z0-9 ]'), '')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+  }
 
+  Future<void> _loadData() async {
     try {
       final userId = await _authService.getCurrentUserId();
-      final result = await _apiService.getLoyaltyAccount(userId);
 
-      final account = result['account'];
+      final results = await Future.wait([
+        _apiService.getLoyaltyAccount(userId),
+        _apiService.getBranchProducts(widget.selectedBranch.id),
+      ]);
 
-      if (account == null) {
-        throw Exception('Sadakat hesabı bilgisi bulunamadı.');
-      }
+      final loyaltyResult = results[0] as Map<String, dynamic>;
+      final products = results[1] as List<BranchProduct>;
 
-      final accountData = Map<String, dynamic>.from(account);
+      final account = loyaltyResult['account'] as Map<String, dynamic>?;
 
       if (!mounted) return;
 
       setState(() {
-        _totalPoints =
-            int.tryParse(accountData['total_points']?.toString() ?? '') ?? 0;
+        _totalPoints = int.tryParse('${account?['total_points'] ?? 0}') ?? 0;
 
         _currentStamps =
-            int.tryParse(accountData['current_stamps']?.toString() ?? '') ?? 0;
+            int.tryParse('${account?['current_stamps'] ?? 0}') ?? 0;
+
+        _branchProducts = products;
+        _isLoading = false;
       });
     } catch (e) {
       if (!mounted) return;
 
       setState(() {
-        _errorMessage = e.toString().replaceFirst('Exception: ', '');
+        _errorMessage = 'Sadakat bilgileri yüklenemedi: $e';
+        _isLoading = false;
       });
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
     }
   }
 
-  Future<void> _generateRewardQr() async {
-    if (_isGeneratingQr) return;
+  BranchProduct? _findRewardProduct(_Reward reward) {
+    for (final product in _branchProducts) {
+      final productName = _normalize(product.product.name);
 
+      if (reward.productNames.any((name) => _normalize(name) == productName)) {
+        return product;
+      }
+    }
+
+    return null;
+  }
+
+  String _getImagePath(BranchProduct item) {
+    final productName = _normalize(item.product.name);
+
+    const exceptions = <String, String>{
+      'san sebastian': 'sansebastian',
+      'san sebastian cheesecake': 'sansebastian',
+      'cilekli muzlu waffle': 'cilekli_muzlu_waffle',
+      'sicak cikolata': 'sicak_cikolata',
+      'red velvet kek': 'redvelvet_kek',
+      'limonlu ice tea': 'limonlu_icetea',
+      'mangolu ice tea': 'mangolu_icetea',
+      'seftalili ice tea': 'seftalili_icetea',
+      'karisik meyve suyu': 'karisik_meyvesuyu',
+      'tavuk gogsu': 'tavukgogsu',
+    };
+
+    final fileName =
+        exceptions[productName] ?? productName.replaceAll(' ', '_');
+
+    final categoryName = _normalize(item.product.category?.name ?? '');
+
+    String folder;
+
+    if (categoryName.contains('atistirmalik')) {
+      folder = 'atistirmaliklar';
+    } else if (categoryName.contains('tatli')) {
+      folder = 'tatlilar';
+    } else if (categoryName.contains('soguk')) {
+      folder = 'soguk-icecekler';
+    } else {
+      folder = 'sicak-icecekler';
+    }
+
+    const jpgFiles = {
+      'karisik_tost',
+      'kasarli_tost',
+      'sade_pogaca',
+      'sucuklu_tost',
+      'maden_suyu',
+    };
+
+    final extension = jpgFiles.contains(fileName) ? 'jpg' : 'jpeg';
+
+    return 'assets/products/$folder/$fileName.$extension';
+  }
+
+  void _addRewardToCart(_Reward reward) {
+    if (_totalPoints < reward.pointsCost) {
+      _showMessage('Bu ödül için yeterli puanın bulunmuyor.');
+      return;
+    }
+
+    final product = _findRewardProduct(reward);
+
+    if (product == null) {
+      _showMessage('Bu ödül ürünü seçili şubenin menüsünde bulunamadı.');
+      return;
+    }
+
+    if (!product.isInStock) {
+      _showMessage('Bu ürün şu anda stokta bulunmuyor.');
+      return;
+    }
+
+    final result = widget.cartService.addRewardItem(
+      product,
+      pointsCost: reward.pointsCost,
+    );
+
+    switch (result) {
+      case CartAddResult.added:
+        _showMessage('${reward.name} ödülü sepetine eklendi.');
+        break;
+      case CartAddResult.outOfStock:
+        _showMessage('Bu ürün şu anda stokta bulunmuyor.');
+        break;
+      case CartAddResult.differentBranch:
+        _showMessage('Sepetinde farklı bir şubeye ait ürün bulunuyor.');
+        break;
+    }
+  }
+
+  Future<void> _generateQr() async {
     setState(() {
       _isGeneratingQr = true;
-      _qrToken = null;
-      _qrExpiresAt = null;
+      _errorMessage = null;
     });
 
     try {
       final userId = await _authService.getCurrentUserId();
-
       final result = await _apiService.generateRewardQr(userId);
 
       final token =
@@ -95,62 +279,361 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
         throw Exception('QR kod bilgisi sunucudan alınamadı.');
       }
 
-      final expiryValue = result['expires_at'];
-      final expiryDate = expiryValue != null
-          ? DateTime.tryParse(expiryValue.toString())
-          : null;
-
       if (!mounted) return;
 
       setState(() {
         _qrToken = token.toString();
-        _qrExpiresAt = expiryDate;
+        _qrExpiresAt = result['expires_at'] != null
+            ? DateTime.tryParse(result['expires_at'].toString())
+            : null;
+        _isGeneratingQr = false;
       });
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'QR kod oluşturulamadı: ${e.toString().replaceFirst('Exception: ', '')}',
-          ),
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isGeneratingQr = false;
-        });
-      }
+      setState(() {
+        _isGeneratingQr = false;
+      });
+
+      _showMessage('QR kod oluşturulamadı: $e');
     }
   }
 
-  String _formatExpiry(DateTime expiry) {
-    final localExpiry = expiry.toLocal();
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: brown,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
 
-    final day = localExpiry.day.toString().padLeft(2, '0');
-    final month = localExpiry.month.toString().padLeft(2, '0');
-    final hour = localExpiry.hour.toString().padLeft(2, '0');
-    final minute = localExpiry.minute.toString().padLeft(2, '0');
+  Widget _buildPointsCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: brown,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        children: [
+          const Icon(Icons.stars_rounded, color: Colors.white, size: 38),
+          const SizedBox(height: 8),
+          const Text(
+            'Toplam Puanım',
+            style: TextStyle(color: Colors.white70, fontSize: 15),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '$_totalPoints',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 38,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const Text('puan', style: TextStyle(color: Colors.white70)),
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.local_activity_outlined, color: Colors.white),
+                const SizedBox(width: 9),
+                Text(
+                  'Damga kartım: $_currentStamps / 10',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-    return '$day.$month.${localExpiry.year} $hour:$minute';
+  Widget _buildRewardCard(_Reward reward) {
+    final product = _findRewardProduct(reward);
+    final hasEnoughPoints = _totalPoints >= reward.pointsCost;
+    final isAvailable = product != null && product.isInStock;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: beige.withValues(alpha: 0.7)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: SizedBox(
+              width: 76,
+              height: 76,
+              child: product == null
+                  ? Container(
+                      color: cream,
+                      child: const Icon(
+                        Icons.coffee_rounded,
+                        color: brown,
+                        size: 32,
+                      ),
+                    )
+                  : Image.asset(
+                      _getImagePath(product),
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Container(
+                          color: cream,
+                          child: const Icon(
+                            Icons.coffee_rounded,
+                            color: brown,
+                            size: 32,
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  reward.name,
+                  style: const TextStyle(
+                    color: brown,
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    const Icon(Icons.stars_rounded, size: 15, color: caramel),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${reward.pointsCost} puan',
+                      style: const TextStyle(
+                        color: brown,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+                if (product != null &&
+                    product.product.allergens != null &&
+                    product.product.allergens!.trim().isNotEmpty) ...[
+                  const SizedBox(height: 5),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.warning_amber_rounded,
+                        size: 14,
+                        color: Colors.deepOrange,
+                      ),
+                      const SizedBox(width: 3),
+                      Expanded(
+                        child: Text(
+                          'Alerjen uyarısı: ${product.product.allergens}',
+                          style: const TextStyle(
+                            color: Colors.black54,
+                            fontSize: 10,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                if (product == null) ...[
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Ürün şube menüsünde bulunamadı.',
+                    style: TextStyle(color: Colors.black54, fontSize: 10),
+                  ),
+                ] else if (!product.isInStock) ...[
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Stokta yok',
+                    style: TextStyle(color: Colors.redAccent, fontSize: 11),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 7),
+          SizedBox(
+            width: 88,
+            child: ElevatedButton(
+              onPressed: isAvailable && hasEnoughPoints
+                  ? () => _addRewardToCart(reward)
+                  : null,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: brown,
+                disabledBackgroundColor: beige,
+                foregroundColor: Colors.white,
+                disabledForegroundColor: brown.withValues(alpha: 0.65),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 5,
+                  vertical: 10,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(11),
+                ),
+              ),
+              child: Text(
+                !hasEnoughPoints
+                    ? 'Yetersiz\npuan'
+                    : !isAvailable
+                    ? 'Mevcut değil'
+                    : 'Sepete ekle',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 11),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildQrSection() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: beige),
+      ),
+      child: Column(
+        children: [
+          const Icon(Icons.qr_code_2_rounded, color: brown, size: 38),
+          const SizedBox(height: 8),
+          const Text(
+            'QR Kod ile Ödülünü Al',
+            style: TextStyle(
+              color: brown,
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Ödül QR kodunu oluştur ve şubedeki görevliye göster.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.black54, fontSize: 13),
+          ),
+          const SizedBox(height: 18),
+          if (_qrToken != null) ...[
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: cream,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: QrImageView(
+                data: _qrToken!,
+                version: QrVersions.auto,
+                size: 190,
+                backgroundColor: cream,
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'QR kodun tek kullanımlıktır.',
+              style: TextStyle(color: brown, fontWeight: FontWeight.w600),
+            ),
+            if (_qrExpiresAt != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Son kullanma: ${_formatDate(_qrExpiresAt!)}',
+                style: const TextStyle(color: Colors.black54, fontSize: 12),
+              ),
+            ],
+            const SizedBox(height: 14),
+          ],
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: _isGeneratingQr ? null : _generateQr,
+              icon: _isGeneratingQr
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.qr_code),
+              label: Text(
+                _isGeneratingQr
+                    ? 'QR kod oluşturuluyor...'
+                    : _qrToken == null
+                    ? 'QR Kod Oluştur'
+                    : 'Yeni QR Kod Oluştur',
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: brown,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(13),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatDate(DateTime date) {
+    final local = date.toLocal();
+
+    String twoDigits(int value) => value.toString().padLeft(2, '0');
+
+    return '${twoDigits(local.day)}.'
+        '${twoDigits(local.month)}.'
+        '${local.year} '
+        '${twoDigits(local.hour)}:${twoDigits(local.minute)}';
   }
 
   @override
   Widget build(BuildContext context) {
-    const darkBrown = Color(0xFF68452F);
-    const cream = Color(0xFFFFF9F2);
-    const lightPink = Color(0xFFF8E8E8);
-
     return Scaffold(
       backgroundColor: cream,
       appBar: AppBar(
-        title: const Text('Sadakat Kulübüm'),
+        title: const Text(
+          'Sadakat Kulübüm',
+          style: TextStyle(color: brown, fontWeight: FontWeight.bold),
+        ),
         backgroundColor: cream,
-        foregroundColor: darkBrown,
+        foregroundColor: brown,
+        elevation: 0,
+        centerTitle: true,
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: CircularProgressIndicator(color: brown))
           : _errorMessage != null
           ? Center(
               child: Padding(
@@ -158,217 +641,52 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.error_outline, size: 42, color: darkBrown),
+                    const Icon(Icons.error_outline, color: brown, size: 40),
                     const SizedBox(height: 12),
                     Text(_errorMessage!, textAlign: TextAlign.center),
                     const SizedBox(height: 16),
                     ElevatedButton(
-                      onPressed: _loadLoyaltyAccount,
-                      child: const Text('Tekrar Dene'),
+                      onPressed: () {
+                        setState(() {
+                          _isLoading = true;
+                          _errorMessage = null;
+                        });
+                        _loadData();
+                      },
+                      child: const Text('Tekrar dene'),
                     ),
                   ],
                 ),
               ),
             )
           : RefreshIndicator(
-              onRefresh: _loadLoyaltyAccount,
+              color: brown,
+              onRefresh: _loadData,
               child: ListView(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: darkBrown,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Column(
-                      children: [
-                        const Icon(Icons.coffee, size: 48, color: Colors.white),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'CupClub Sadakat Programı',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 19,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _LoyaltyValue(
-                                icon: Icons.stars,
-                                title: 'Toplam Puan',
-                                value: '$_totalPoints',
-                              ),
-                            ),
-                            Container(
-                              height: 55,
-                              width: 1,
-                              color: Colors.white30,
-                            ),
-                            Expanded(
-                              child: _LoyaltyValue(
-                                icon: Icons.local_cafe,
-                                title: 'Damgalarım',
-                                value: '$_currentStamps',
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
+                  _buildPointsCard(),
+                  const SizedBox(height: 25),
                   const Text(
-                    'Ödülünü Al',
+                    'Puanlarımla Ödüllerim',
                     style: TextStyle(
-                      color: darkBrown,
-                      fontSize: 20,
+                      color: brown,
+                      fontSize: 19,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 5),
                   const Text(
-                    'Ücretsiz kahve ödülün için QR kod oluşturabilirsin.',
-                    style: TextStyle(color: Colors.black87, fontSize: 14),
+                    'Puanlarını kullanarak istediğin ödülü sepetine ekle.',
+                    style: TextStyle(color: Colors.black54, fontSize: 13),
                   ),
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: lightPink,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Column(
-                      children: [
-                        const Icon(
-                          Icons.card_giftcard,
-                          size: 42,
-                          color: darkBrown,
-                        ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'Ücretsiz Kahve Ödülü',
-                          style: TextStyle(
-                            color: darkBrown,
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        if (_qrToken != null) ...[
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: QrImageView(
-                              data: _qrToken!,
-                              version: QrVersions.auto,
-                              size: 210,
-                              backgroundColor: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          const Text(
-                            'Ödülünü kullanmak için QR kodunu şube personeline göster.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: darkBrown),
-                          ),
-                          if (_qrExpiresAt != null) ...[
-                            const SizedBox(height: 8),
-                            Text(
-                              'Son kullanım: ${_formatExpiry(_qrExpiresAt!)}',
-                              style: const TextStyle(
-                                color: darkBrown,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ] else
-                          const Text(
-                            'Henüz bir ödül QR kodu oluşturmadın.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: darkBrown),
-                          ),
-                        const SizedBox(height: 20),
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton.icon(
-                            onPressed: _isGeneratingQr
-                                ? null
-                                : _generateRewardQr,
-                            icon: _isGeneratingQr
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Icon(Icons.qr_code),
-                            label: Text(
-                              _isGeneratingQr
-                                  ? 'QR Oluşturuluyor...'
-                                  : 'Ödül QR Kodu Oluştur',
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: darkBrown,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Bilgi: Oluşturulan ödül QR kodu 15 dakika geçerlidir ve yalnızca bir kez kullanılabilir.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.black54, fontSize: 12),
-                  ),
+                  const SizedBox(height: 14),
+                  ..._rewards.map(_buildRewardCard),
+                  const SizedBox(height: 17),
+                  _buildQrSection(),
                 ],
               ),
             ),
-    );
-  }
-}
-
-class _LoyaltyValue extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String value;
-
-  const _LoyaltyValue({
-    required this.icon,
-    required this.title,
-    required this.value,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Icon(icon, color: Colors.white, size: 26),
-        const SizedBox(height: 8),
-        Text(
-          value,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 25,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          title,
-          style: const TextStyle(color: Colors.white70, fontSize: 12),
-        ),
-      ],
     );
   }
 }
