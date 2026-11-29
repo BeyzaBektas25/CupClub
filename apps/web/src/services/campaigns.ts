@@ -1,4 +1,3 @@
-
 import { apiRequest } from "./api";
 
 export type CampaignRule = {
@@ -22,11 +21,12 @@ export type Campaign = {
   rules: CampaignRule[];
 };
 
-export function getCampaigns(token: string) {
+export function getCampaigns(token?: string) {
   return apiRequest<Campaign[]>("/campaigns", {
     token,
   });
 }
+
 export type CreateCampaignData = {
   title: string;
   description?: string;

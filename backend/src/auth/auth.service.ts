@@ -74,22 +74,35 @@ export class AuthService {
 
     const password_hash = await bcrypt.hash(data.password, 10);
 
-    const user = this.userRepo.create({
-      first_name: data.first_name,
-      last_name: data.last_name,
-      email: data.email,
-      password_hash,
-      date_of_birth: data.date_of_birth,
+    return this.userRepo.manager.transaction(async (manager) => {
+      const user = manager.create(User, {
+        first_name: data.first_name,
+        last_name: data.last_name,
+        email: data.email,
+        password_hash,
+        date_of_birth: data.date_of_birth,
+      });
+
+      await manager.save(User, user);
+
+      const customerRoles = await manager.query(
+        'SELECT id FROM "Roles" WHERE role_name = $1',
+        ['CUSTOMER'],
+      );
+
+      if (customerRoles.length === 0) {
+        throw new BadRequestException('CUSTOMER rolü bulunamadı.');
+      }
+
+      await manager.query(
+        `INSERT INTO "UserRoles" ("user_id", "role_id", "branch_id")
+     VALUES ($1, $2, NULL)`,
+        [user.id, customerRoles[0].id],
+      );
+
+      return { message: 'Kayıt başarılı', userId: user.id };
     });
-
-    await this.userRepo.save(user);
-
-    return {
-      message: 'Kayıt başarılı',
-      userId: user.id,
-    };
   }
-
   // Kullanıcı girişi ve token üretimi
   async login(data: { email: string; password: string }) {
     const user = await this.userRepo.findOne({
@@ -132,10 +145,7 @@ export class AuthService {
       throw new UnauthorizedException('Kullanıcı bulunamadı.');
     }
 
-    const isMatch = await bcrypt.compare(
-      password,
-      user.password_hash,
-    );
+    const isMatch = await bcrypt.compare(password, user.password_hash);
 
     if (!isMatch) {
       throw new UnauthorizedException('Yönetici şifresi hatalı.');
@@ -179,15 +189,11 @@ export class AuthService {
           last_name: user.last_name,
           email: user.email,
         },
-        roles: userRoles.map(
-          (item: { role: string }) => item.role,
-        ),
+        roles: userRoles.map((item: { role: string }) => item.role),
         branchId:
           userRoles.find(
-            (item: {
-              role: string;
-              branchId: number | null;
-            }) => item.role === 'BRANCH_STAFF',
+            (item: { role: string; branchId: number | null }) =>
+              item.role === 'BRANCH_STAFF',
           )?.branchId ?? null,
       };
     } catch (error) {
@@ -195,9 +201,7 @@ export class AuthService {
         throw error;
       }
 
-      throw new UnauthorizedException(
-        'Oturum geçersiz veya süresi dolmuş.',
-      );
+      throw new UnauthorizedException('Oturum geçersiz veya süresi dolmuş.');
     }
   }
 }

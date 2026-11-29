@@ -1,17 +1,25 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
-import Login from './pages/Login/Login';
-import Register from './pages/Register/Register';
-import BranchOrders from './pages/BranchOrders/BranchOrders';
-import CentralAdmin from './pages/CentralAdmin/CentralAdmin';
+import { Routes, Route, Navigate } from "react-router-dom";
+import Login from "./pages/Login/Login";
+import Register from "./pages/Register/Register";
+import BranchOrders from "./pages/BranchOrders/BranchOrders";
+import CentralAdmin from "./pages/CentralAdmin/CentralAdmin";
+import CustomerHome from "./pages/CustomerHome/CustomerHome";
+import BranchSelection from "./pages/BranchSelection/BranchSelection";
+import Menu from "./pages/Menu/Menu";
+import Cart from "./pages/Cart/Cart";
 
 function App() {
   return (
     <Routes>
+      <Route path="/cart" element={<Cart />} />
       <Route path="/" element={<Navigate to="/login" replace />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route path="/branch/orders" element={<BranchOrders />} />
       <Route path="/central" element={<CentralAdmin />} />
+      <Route path="/customer" element={<CustomerHome />} />
+      <Route path="/branches" element={<BranchSelection />} />
+      <Route path="/menu" element={<Menu />} />
     </Routes>
   );
 }
