@@ -55,16 +55,13 @@ export function updateBranchProduct(
   branchId: number,
   productId: number,
   data: { price?: number; is_in_stock?: boolean },
-  token: string
+  token: string,
 ) {
-  return apiRequest(
-    `/branches/${branchId}/products/${productId}`,
-    {
-      method: "PATCH",
-      token,
-      body: data,
-    }
-  );
+  return apiRequest(`/branches/${branchId}/products/${productId}`, {
+    method: "PATCH",
+    token,
+    body: data,
+  });
 }
 
 export type Category = {
@@ -77,4 +74,16 @@ export function getCategories(token: string) {
   return apiRequest<Category[]>("/categories", {
     token,
   });
+}
+export type BranchProduct = {
+  id: number;
+  branch_id: number;
+  product_id: number;
+  price: string;
+  is_in_stock: boolean;
+  product: Product;
+};
+
+export function getBranchMenu(branchId: number) {
+  return apiRequest<BranchProduct[]>(`/branches/${branchId}/products`);
 }

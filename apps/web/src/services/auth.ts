@@ -5,6 +5,7 @@ export type RegisterData = {
   last_name: string;
   email: string;
   password: string;
+  date_of_birth: string;
 };
 
 export type LoginData = {
