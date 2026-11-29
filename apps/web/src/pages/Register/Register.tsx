@@ -1,24 +1,25 @@
-import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
-import { registerUser } from '../../services/auth';
+import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
+import { registerUser } from "../../services/auth";
 
 function Register() {
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
+  const [dateOfBirth, setDateOfBirth] = useState("");
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    setError('');
-    setSuccess('');
+    setError("");
+    setSuccess("");
 
     if (password.length < 6) {
-      setError('Şifre en az 6 karakter olmalıdır.');
+      setError("Şifre en az 6 karakter olmalıdır.");
       return;
     }
 
@@ -30,13 +31,12 @@ function Register() {
         last_name: lastName,
         email,
         password,
+        date_of_birth: dateOfBirth,
       });
 
-      setSuccess('Kayıt başarılı! Artık giriş yapabilirsiniz.');
+      setSuccess("Kayıt başarılı! Artık giriş yapabilirsiniz.");
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Bir hata oluştu.'
-      );
+      setError(err instanceof Error ? err.message : "Bir hata oluştu.");
     } finally {
       setLoading(false);
     }
@@ -91,15 +91,27 @@ function Register() {
         />
       </div>
 
+      <div>
+        <label htmlFor="dateOfBirth">Doğum Tarihi</label>
+        <input
+          id="dateOfBirth"
+          type="date"
+          value={dateOfBirth}
+          onChange={(event) => setDateOfBirth(event.target.value)}
+          max={new Date().toISOString().split("T")[0]}
+          required
+        />
+      </div>
+
       {error && <p>{error}</p>}
       {success && <p>{success}</p>}
 
       <button type="submit" disabled={loading}>
-        {loading ? 'Kayıt yapılıyor...' : 'Kayıt Ol'}
+        {loading ? "Kayıt yapılıyor..." : "Kayıt Ol"}
       </button>
       <p>
-  Zaten hesabın var mı? <Link to="/login">Giriş yap</Link>
-</p>
+        Zaten hesabın var mı? <Link to="/login">Giriş yap</Link>
+      </p>
     </form>
   );
 }

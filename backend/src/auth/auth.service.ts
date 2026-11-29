@@ -1,4 +1,3 @@
-
 import {
   Injectable,
   BadRequestException,
@@ -24,12 +23,45 @@ export class AuthService {
     last_name: string;
     email: string;
     password: string;
+    date_of_birth: string;
   }) {
-    // Şifre en az 6 karakter olmalı
     if (!data.password || data.password.length < 6) {
+      throw new BadRequestException('Şifre en az 6 karakter olmalıdır.');
+    }
+
+    if (!data.date_of_birth) {
+      throw new BadRequestException('Doğum tarihi zorunludur.');
+    }
+
+    const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+
+    if (!datePattern.test(data.date_of_birth)) {
       throw new BadRequestException(
-        'Şifre en az 6 karakter olmalıdır.',
+        'Doğum tarihi YYYY-MM-DD formatında olmalıdır.',
       );
+    }
+
+    const [year, month, day] = data.date_of_birth.split('-').map(Number);
+
+    const birthDate = new Date(Date.UTC(year, month - 1, day));
+
+    if (
+      birthDate.getUTCFullYear() !== year ||
+      birthDate.getUTCMonth() !== month - 1 ||
+      birthDate.getUTCDate() !== day
+    ) {
+      throw new BadRequestException('Geçerli bir doğum tarihi giriniz.');
+    }
+
+    const today = new Date();
+    const todayUTC = Date.UTC(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate(),
+    );
+
+    if (birthDate.getTime() > todayUTC) {
+      throw new BadRequestException('Doğum tarihi gelecekte olamaz.');
     }
 
     const existing = await this.userRepo.findOne({
@@ -42,27 +74,51 @@ export class AuthService {
 
     const password_hash = await bcrypt.hash(data.password, 10);
 
-    const user = this.userRepo.create({
-      first_name: data.first_name,
-      last_name: data.last_name,
-      email: data.email,
-      password_hash,
+    return this.userRepo.manager.transaction(async (manager) => {
+      const user = manager.create(User, {
+        first_name: data.first_name,
+        last_name: data.last_name,
+        email: data.email,
+        password_hash,
+        date_of_birth: data.date_of_birth,
+      });
+
+await manager.save(User, user);
+
+// Yeni kayıt olan herkese varsayılan CUSTOMER rolü ver.
+const customerRoles = await manager.query(
+  'SELECT id FROM "Roles" WHERE role_name = $1',
+  ['CUSTOMER'],
+);
+
+if (customerRoles.length === 0) {
+  throw new BadRequestException('CUSTOMER rolü bulunamadı.');
+}
+
+await manager.query(
+  `INSERT INTO "UserRoles" ("user_id", "role_id", "branch_id")
+   VALUES ($1, $2, NULL)`,
+  [user.id, customerRoles[0].id],
+);
+
+      const customerRoles = await manager.query(
+        'SELECT id FROM "Roles" WHERE role_name = $1',
+        ['CUSTOMER'],
+      );
+
+      if (customerRoles.length === 0) {
+        throw new BadRequestException('CUSTOMER rolü bulunamadı.');
+      }
+
+      await manager.query(
+        `INSERT INTO "UserRoles" ("user_id", "role_id", "branch_id")
+     VALUES ($1, $2, NULL)`,
+        [user.id, customerRoles[0].id],
+      );
+
+      return { message: 'Kayıt başarılı', userId: user.id };
     });
-
-    await this.userRepo.save(user);
-        // Yeni kayıt olan herkes varsayılan olarak MÜŞTERİ rolü alır.
-    await this.userRepo.query(
-      `INSERT INTO "UserRoles" (user_id, role_id)
-       SELECT $1, id FROM "Roles" WHERE role_name = 'CUSTOMER'`,
-      [user.id],
-    );
-
-    return {
-      message: 'Kayıt başarılı',
-      userId: user.id,
-    };
   }
-
   // Kullanıcı girişi ve token üretimi
   async login(data: { email: string; password: string }) {
     const user = await this.userRepo.findOne({
@@ -73,10 +129,7 @@ export class AuthService {
       throw new UnauthorizedException('E-posta veya şifre hatalı.');
     }
 
-    const isMatch = await bcrypt.compare(
-      data.password,
-      user.password_hash,
-    );
+    const isMatch = await bcrypt.compare(data.password, user.password_hash);
 
     if (!isMatch) {
       throw new UnauthorizedException('E-posta veya şifre hatalı.');
@@ -98,56 +151,73 @@ export class AuthService {
     };
   }
 
-  // Kayıtlı token'ın geçerliliğini kontrol eder
-  
-  async validateToken(token: string) {
-  try {
-    const payload = await this.jwtService.verifyAsync<{
-      sub: number;
-      email: string;
-    }>(token);
-
+  // Yönetici şifresini doğrular
+  async verifyPassword(userId: number, password: string) {
     const user = await this.userRepo.findOne({
-      where: { id: payload.sub },
+      where: { id: userId },
     });
 
     if (!user) {
       throw new UnauthorizedException('Kullanıcı bulunamadı.');
     }
 
-    const userRoles = await this.userRepo.query(
-      `
-      SELECT
-        r.role_name AS role,
-        ur.branch_id AS "branchId"
-      FROM "UserRoles" ur
-      INNER JOIN "Roles" r ON r.id = ur.role_id
-      WHERE ur.user_id = $1
-      `,
-      [user.id],
-    );
+    const isMatch = await bcrypt.compare(password, user.password_hash);
 
-    return {
-      user: {
-        id: user.id,
-        first_name: user.first_name,
-        last_name: user.last_name,
-        email: user.email,
-      },
-      roles: userRoles.map((item: { role: string }) => item.role),
-      branchId:
-        userRoles.find((item: { role: string; branchId: number | null }) =>
-          item.role === 'BRANCH_STAFF',
-        )?.branchId ?? null,
-    };
-  } catch (error) {
-    if (error instanceof UnauthorizedException) {
-      throw error;
+    if (!isMatch) {
+      throw new UnauthorizedException('Yönetici şifresi hatalı.');
     }
 
-    throw new UnauthorizedException(
-      'Oturum geçersiz veya süresi dolmuş.',
-    );
+    return true;
   }
- }
+
+  // Kayıtlı token'ın geçerliliğini kontrol eder
+  async validateToken(token: string) {
+    try {
+      const payload = await this.jwtService.verifyAsync<{
+        sub: number;
+        email: string;
+      }>(token);
+
+      const user = await this.userRepo.findOne({
+        where: { id: payload.sub },
+      });
+
+      if (!user) {
+        throw new UnauthorizedException('Kullanıcı bulunamadı.');
+      }
+
+      const userRoles = await this.userRepo.query(
+        `
+        SELECT
+          r.role_name AS role,
+          ur.branch_id AS "branchId"
+        FROM "UserRoles" ur
+        INNER JOIN "Roles" r ON r.id = ur.role_id
+        WHERE ur.user_id = $1
+        `,
+        [user.id],
+      );
+
+      return {
+        user: {
+          id: user.id,
+          first_name: user.first_name,
+          last_name: user.last_name,
+          email: user.email,
+        },
+        roles: userRoles.map((item: { role: string }) => item.role),
+        branchId:
+          userRoles.find(
+            (item: { role: string; branchId: number | null }) =>
+              item.role === 'BRANCH_STAFF',
+          )?.branchId ?? null,
+      };
+    } catch (error) {
+      if (error instanceof UnauthorizedException) {
+        throw error;
+      }
+
+      throw new UnauthorizedException('Oturum geçersiz veya süresi dolmuş.');
+    }
+  }
 }

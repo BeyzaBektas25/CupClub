@@ -1,5 +1,14 @@
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, OneToMany } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  CreateDateColumn,
+  OneToMany,
+  ManyToOne,
+  JoinColumn,
+} from 'typeorm';
 import { OrderItem } from './order-item.entity';
+import { Campaign } from '../campaigns/campaign.entity';
 
 @Entity('Orders')
 export class Order {
@@ -14,6 +23,13 @@ export class Order {
 
   @Column()
   branch_id: number;
+
+  @Column({ nullable: true })
+  campaign_id: number | null;
+
+  @ManyToOne(() => Campaign, { nullable: true })
+  @JoinColumn({ name: 'campaign_id' })
+  campaign: Campaign | null;
 
   @Column({ type: 'decimal', precision: 10, scale: 2 })
   total_amount: number;

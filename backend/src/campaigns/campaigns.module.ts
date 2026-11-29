@@ -8,5 +8,6 @@ import { CampaignsController } from './campaigns.controller';
   imports: [TypeOrmModule.forFeature([Campaign, CampaignRule, Coupon])],
   controllers: [CampaignsController],
   providers: [CampaignsService],
+  exports: [CampaignsService],
 })
 export class CampaignsModule {}

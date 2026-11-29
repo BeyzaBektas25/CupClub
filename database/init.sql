@@ -5,6 +5,7 @@ CREATE TABLE "Users" (
   "email" varchar(100) UNIQUE,
   "phone" varchar(20) UNIQUE,
   "password_hash" varchar(255),
+  "date_of_birth" DATE,
   "created_at" timestamp DEFAULT (now())
 );
 
@@ -398,7 +399,13 @@ INSERT INTO "Coupons" ("campaign_id", "coupon_code", "usage_limit", "used_count"
 (1, 'WELCOME20', 100, 0, true);
 
 -- Sistem Rolleri
-INSERT INTO "Roles" ("role_name") VALUES ('CUSTOMER'), ('BRANCH_STAFF'), ('ADMIN');
+INSERT INTO "Roles" ("role_name")
+VALUES
+    ('CUSTOMER'),
+    ('BRANCH_STAFF'),
+    ('ADMIN'),
+    ('CENTRAL_ADMIN'),
+    ('SYSTEM_ADMIN');
 
 -- Örnek Şube Personeli (Kadıköy Şubesi - branch_id: 1)
 -- Şifresi: 123456 (bcrypt hash)
