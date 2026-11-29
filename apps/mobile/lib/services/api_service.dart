@@ -140,7 +140,7 @@ class ApiService {
     }
   }
 
-  // Kupon kodunu sepet tutarına göre backend üzerinde değerlendirir.
+  // Kupon kodunu backend üzerinde değerlendirir.
   Future<Map<String, dynamic>> evaluateCoupon({
     required double cartTotal,
     required String couponCode,
@@ -165,7 +165,7 @@ class ApiService {
     throw _responseException(data, 'Kupon değerlendirilemedi.');
   }
 
-  // Kullanıcının sadakat hesabını ve işlem geçmişini getirir.
+  // Kullanıcının sadakat hesabını getirir.
   Future<Map<String, dynamic>> getLoyaltyAccount(int userId) async {
     final url = Uri.parse('${ApiConfig.baseUrl}/api/loyalty/$userId');
 
@@ -195,6 +195,52 @@ class ApiService {
     }
 
     throw _responseException(data, 'Ödül QR kodu oluşturulamadı.');
+  }
+
+  // Giriş yapmış müşterinin sipariş geçmişini getirir.
+  Future<List<Map<String, dynamic>>> getMyOrders() async {
+    final url = Uri.parse('${ApiConfig.baseUrl}/api/orders/my');
+
+    final response = await http.get(url, headers: await _authHeaders());
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      if (response.body.isEmpty) {
+        return [];
+      }
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is List) {
+        return decoded.map((item) => Map<String, dynamic>.from(item)).toList();
+      }
+
+      if (decoded is Map && decoded['data'] is List) {
+        return (decoded['data'] as List)
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList();
+      }
+
+      throw Exception('Sipariş geçmişi beklenen formatta alınamadı.');
+    }
+
+    final data = _decodeResponse(response);
+
+    throw _responseException(data, 'Sipariş geçmişi alınamadı.');
+  }
+
+  // Müşterinin kendi siparişini iptal eder.
+  Future<Map<String, dynamic>> cancelOrder(int orderId) async {
+    final url = Uri.parse('${ApiConfig.baseUrl}/api/orders/$orderId/cancel');
+
+    final response = await http.patch(url, headers: await _authHeaders());
+
+    final data = _decodeResponse(response);
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return data;
+    }
+
+    throw _responseException(data, 'Sipariş iptal edilemedi.');
   }
 
   // Siparişi oluşturur. Kupon kodu gönderilmesi isteğe bağlıdır.

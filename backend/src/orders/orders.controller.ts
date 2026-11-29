@@ -27,12 +27,12 @@ import { BranchAccessGuard } from '../auth/branch-access.guard';
 export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 
+  // Müşteri sipariş oluşturur.
   @Post('orders')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({
-
-    summary: 'Giriş yapmış müşterinin sepetinden sunucu fiyat kontrolüyle sipariş oluşturur',
+    summary: 'Giriş yapmış müşterinin sepetinden sipariş oluşturur',
   })
   @ApiBody({
     schema: {
@@ -73,14 +73,43 @@ export class OrdersController {
       }[];
     },
   ) {
-    // Kullanıcı kimliği istekten değil, giriş token'ından alınır.
     return this.ordersService.createOrder({
       userId: request.user.id,
       branchId: body.branchId,
+      couponCode: body.couponCode,
       items: body.items,
     });
   }
 
+  // Müşteri yalnızca kendi siparişlerini görebilir.
+  @Get('orders/my')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Giriş yapmış müşterinin sipariş geçmişini listeler',
+  })
+  getMyOrders(@Req() request: any) {
+    return this.ordersService.getMyOrders(request.user.id);
+  }
+
+  // Müşteri kendi siparişini teslim edilmeden önce iptal edebilir.
+  @Patch('orders/:orderId/cancel')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Müşteri kendi siparişini iptal eder',
+  })
+  cancelOrder(
+    @Req() request: any,
+    @Param('orderId', ParseIntPipe) orderId: number,
+  ) {
+    return this.ordersService.cancelOrder(
+      orderId,
+      request.user.id,
+    );
+  }
+
+  // Şube personeli kendi şubesinin siparişlerini listeler.
   @Get('branches/:branchId/orders')
   @UseGuards(JwtAuthGuard, BranchAccessGuard)
   @ApiBearerAuth()
@@ -93,6 +122,7 @@ export class OrdersController {
     return this.ordersService.getBranchOrders(branchId);
   }
 
+  // Şube personeli sipariş durumunu günceller.
   @Patch('orders/:orderId/status')
   @UseGuards(JwtAuthGuard, BranchAccessGuard)
   @ApiBearerAuth()
@@ -108,7 +138,7 @@ export class OrdersController {
       },
     },
   })
-    updateStatus(
+  updateStatus(
     @Param('orderId', ParseIntPipe) orderId: number,
     @Body() body: { branchId: number; status: string },
   ) {
