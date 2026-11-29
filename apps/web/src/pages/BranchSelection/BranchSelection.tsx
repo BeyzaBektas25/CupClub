@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getBranches, type Branch } from '../../services/branches';
+import './BranchSelection.css';
 
 function BranchSelection() {
   const [branches, setBranches] = useState<Branch[]>([]);
@@ -31,33 +32,57 @@ function BranchSelection() {
     navigate('/customer');
   }
 
-  if (loading) {
-    return <p>Şubeler yükleniyor...</p>;
-  }
-
-  if (error) {
-    return <p>{error}</p>;
-  }
-
   return (
-    <div>
-      <h1>CupClub</h1>
-      <h2>Şube Seçimi</h2>
-      <p>Devam etmek istediğin şubeyi seç.</p>
+    <div className="branch-selection">
+      <header className="branch-header">
+        <span className="branch-brand">CupClub</span>
+      </header>
 
-      {branches.length === 0 ? (
-        <p>Şu anda görüntülenebilecek aktif şube bulunmuyor.</p>
-      ) : (
-        branches.map((branch) => (
-          <div key={branch.id}>
-            <h3>{branch.name}</h3>
-            <p>{branch.address}</p>
-            <button onClick={() => handleBranchSelect(branch)}>
-              Bu Şubeyi Seç
-            </button>
-          </div>
-        ))
-      )}
+      <main className="branch-main">
+        <section className="branch-intro">
+          <h1>Şubelerimiz</h1>
+          <p>Sipariş vermek istediğin şubeyi seç.</p>
+        </section>
+
+        {loading ? (
+          <p className="branch-message">Şubeler yükleniyor...</p>
+        ) : error ? (
+          <p className="branch-message branch-error">{error}</p>
+        ) : branches.length === 0 ? (
+          <p className="branch-message">
+            Şu anda görüntülenebilecek aktif şube bulunmuyor.
+          </p>
+        ) : (
+          <section className="branch-list">
+            {branches.map((branch) => (
+              <article className="branch-card" key={branch.id}>
+                <h2>{branch.name}</h2>
+
+                <div className="branch-detail">
+                  <span className="branch-icon">♧</span>
+                  <p>{branch.address}</p>
+                </div>
+
+                <div className="branch-detail">
+                  <span className="branch-icon">◷</span>
+                  <p>Çalışma saatleri: {branch.working_hours}</p>
+                </div>
+
+                <button
+                  className="branch-select-button"
+                  onClick={() => handleBranchSelect(branch)}
+                >
+                  Bu şubeyi seç
+                </button>
+              </article>
+            ))}
+          </section>
+        )}
+
+        <p className="branch-footer">
+          Seçtiğin şubeye göre menü ve fiyatlar gösterilir.
+        </p>
+      </main>
     </div>
   );
 }
