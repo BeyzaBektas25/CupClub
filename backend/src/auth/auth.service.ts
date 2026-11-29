@@ -83,7 +83,23 @@ export class AuthService {
         date_of_birth: data.date_of_birth,
       });
 
-      await manager.save(User, user);
+await manager.save(User, user);
+
+// Yeni kayıt olan herkese varsayılan CUSTOMER rolü ver.
+const customerRoles = await manager.query(
+  'SELECT id FROM "Roles" WHERE role_name = $1',
+  ['CUSTOMER'],
+);
+
+if (customerRoles.length === 0) {
+  throw new BadRequestException('CUSTOMER rolü bulunamadı.');
+}
+
+await manager.query(
+  `INSERT INTO "UserRoles" ("user_id", "role_id", "branch_id")
+   VALUES ($1, $2, NULL)`,
+  [user.id, customerRoles[0].id],
+);
 
       const customerRoles = await manager.query(
         'SELECT id FROM "Roles" WHERE role_name = $1',

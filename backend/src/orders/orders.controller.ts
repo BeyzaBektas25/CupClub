@@ -8,6 +8,7 @@ import {
   Param,
   ParseIntPipe,
   UseGuards,
+  Req,
 } from '@nestjs/common';
 
 import {
@@ -27,14 +28,16 @@ export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 
   @Post('orders')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Müşteri sepetinden sipariş oluşturur',
+
+    summary: 'Giriş yapmış müşterinin sepetinden sunucu fiyat kontrolüyle sipariş oluşturur',
   })
   @ApiBody({
     schema: {
       type: 'object',
       properties: {
-        userId: { type: 'number', example: 1 },
         branchId: { type: 'number', example: 1 },
         couponCode: { type: 'string', example: 'WELCOME20' },
         items: {
@@ -54,13 +57,13 @@ export class OrdersController {
           },
         },
       },
-      required: ['userId', 'branchId', 'items'],
+      required: ['branchId', 'items'],
     },
   })
   createOrder(
+    @Req() request: any,
     @Body()
     body: {
-      userId: number;
       branchId: number;
       couponCode?: string;
       items: {
@@ -70,7 +73,12 @@ export class OrdersController {
       }[];
     },
   ) {
-    return this.ordersService.createOrder(body);
+    // Kullanıcı kimliği istekten değil, giriş token'ından alınır.
+    return this.ordersService.createOrder({
+      userId: request.user.id,
+      branchId: body.branchId,
+      items: body.items,
+    });
   }
 
   @Get('branches/:branchId/orders')
@@ -100,10 +108,12 @@ export class OrdersController {
       },
     },
   })
-  updateStatus(
+    updateStatus(
     @Param('orderId', ParseIntPipe) orderId: number,
     @Body() body: { branchId: number; status: string },
   ) {
-    return this.ordersService.updateStatus(orderId, body.status);
+    return this.ordersService.updateStatus(
+      orderId,
+      body.status,
+    );
   }
-}

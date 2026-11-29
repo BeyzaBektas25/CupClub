@@ -462,9 +462,29 @@ export class OrdersService {
 
     const saved = await orderRepo.save(order);
 
+    // Sipariş iptal edilince daha önce kazanılmış puanları geri al.
+    if (saved.status === 'Cancelled' && previousStatus !== 'Cancelled') {
+      try {
+        await this.loyaltyService.reverseOrder(saved.user_id, saved.id);
+      } catch {
+        // Sipariş henüz puan kazanmamışsa işlemi bozma.
+      }
+    }
+
     // Completed ve Delivered siparişin tamamlandığı durumlar olarak kabul edilir.
-    // Bu durumlardan ilkine geçildiğinde yalnızca bir kez puan kazandırılır.
     const completedStatuses = ['Completed', 'Delivered'];
+
+    const isNowCompleted = completedStatuses.includes(status);
+    const wasAlreadyCompleted = completedStatuses.includes(previousStatus);
+
+    // Sipariş ilk kez tamamlandığında puan ve damga kazandır.
+    if (isNowCompleted && !wasAlreadyCompleted) {
+      await this.loyaltyService.earnFromOrder(
+        saved.user_id,
+        saved.id,
+        Number(saved.final_amount),
+      );
+    }
 
     const isNowCompleted = completedStatuses.includes(status);
     const wasAlreadyCompleted = completedStatuses.includes(previousStatus);
