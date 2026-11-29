@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/favorite_service.dart';
 import '../models/branch.dart';
 import '../models/category.dart';
 import '../models/branch_product.dart';
@@ -13,10 +14,20 @@ class MenuScreen extends StatefulWidget {
   final Branch selectedBranch;
   final CartService cartService;
 
+  final VoidCallback? onOpenHome;
+  final VoidCallback? onOpenCart;
+  final VoidCallback? onOpenProfile;
+
+  final bool showBottomNavigation;
+
   const MenuScreen({
     super.key,
     required this.selectedBranch,
     required this.cartService,
+    this.onOpenHome,
+    this.onOpenCart,
+    this.onOpenProfile,
+    this.showBottomNavigation = true,
   });
 
   @override
@@ -25,56 +36,318 @@ class MenuScreen extends StatefulWidget {
 
 class _MenuScreenState extends State<MenuScreen> {
   final ApiService _apiService = ApiService();
+  final FavoriteService _favoriteService = FavoriteService();
+  final TextEditingController _searchController = TextEditingController();
 
   late Future<List<BranchProduct>> _productsFuture;
 
+  final Set<int> _favoriteProductIds = {};
+
+  bool _favoritesLoaded = false;
+
+  static const Color backgroundColor = Color(0xFFFCF5E9);
+  static const Color pinkColor = Color(0xFFECCAB9);
+  static const Color beigeColor = Color(0xFFE3CDB7);
+  static const Color brownColor = Color(0xFF5B3828);
+  static const Color caramelColor = Color(0xFFCDA074);
+
+  String? _selectedMainCategory;
   int? _selectedCategoryId;
+  String _searchQuery = '';
+
+  static const List<String> _mainCategories = [
+    'Favoriler',
+    'Sıcak İçecekler',
+    'Soğuk İçecekler',
+    'Tatlılar',
+    'Atıştırmalıklar',
+  ];
 
   @override
   void initState() {
     super.initState();
     _loadProducts();
+    _loadFavorites();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   void _loadProducts() {
     _productsFuture = _apiService.getBranchProducts(widget.selectedBranch.id);
   }
 
-  List<Category> _getCategories(List<BranchProduct> products) {
+  Future<void> _loadFavorites() async {
+    try {
+      final savedFavorites = await _favoriteService.loadFavorites();
+
+      if (!mounted) return;
+
+      setState(() {
+        _favoriteProductIds
+          ..clear()
+          ..addAll(savedFavorites);
+
+        _favoritesLoaded = true;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _favoritesLoaded = true;
+      });
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Favoriler yüklenemedi.')));
+    }
+  }
+
+  String _normalize(String value) {
+    return value
+        .toLowerCase()
+        .replaceAll('ç', 'c')
+        .replaceAll('ğ', 'g')
+        .replaceAll('ı', 'i')
+        .replaceAll('ö', 'o')
+        .replaceAll('ş', 's')
+        .replaceAll('ü', 'u')
+        .replaceAll('â', 'a')
+        .replaceAll('î', 'i')
+        .replaceAll('û', 'u')
+        .trim();
+  }
+
+  String _slug(String value) {
+    return _normalize(value)
+        .replaceAll(RegExp(r'[^a-z0-9 ]'), '')
+        .replaceAll(RegExp(r'\s+'), '_');
+  }
+
+  String _getMainCategory(BranchProduct item) {
+    final categoryName = _normalize(item.product.category?.name ?? '');
+    final productName = _normalize(item.product.name);
+    final combined = '$categoryName $productName';
+
+    if (combined.contains('atistirmalik') ||
+        combined.contains('tost') ||
+        combined.contains('pogaca') ||
+        combined.contains('simit') ||
+        combined.contains('sandvic')) {
+      return 'Atıştırmalıklar';
+    }
+
+    if (combined.contains('tatli') ||
+        combined.contains('tatlilar') ||
+        combined.contains('cheesecake') ||
+        combined.contains('waffle') ||
+        combined.contains('baklava') ||
+        combined.contains('kurabiye') ||
+        combined.contains('brownie') ||
+        combined.contains('puding') ||
+        combined.contains('pasta') ||
+        combined.contains('magnolia') ||
+        combined.contains('tiramisu') ||
+        combined.contains('kazandibi') ||
+        combined.contains('muhallebi') ||
+        combined.contains('kek')) {
+      return 'Tatlılar';
+    }
+
+    if (combined.contains('soguk') ||
+        combined.contains('cold') ||
+        combined.contains('iced') ||
+        combined.contains('milkshake') ||
+        combined.contains('limonata') ||
+        combined.contains('suyu') ||
+        combined.contains('gazoz') ||
+        combined.contains('soda') ||
+        combined.contains('kola') ||
+        combined.contains('hibiscus') ||
+        combined.contains('frappuccino') ||
+        combined.contains('icetea') ||
+        combined.contains('ice tea') ||
+        combined.contains('strawberry matcha') ||
+        combined.contains('cilekli matcha')) {
+      return 'Soğuk İçecekler';
+    }
+
+    return 'Sıcak İçecekler';
+  }
+
+  List<Category> _getSubcategories(
+    List<BranchProduct> products,
+    String mainCategory,
+  ) {
     final Map<int, Category> categories = {};
 
     for (final item in products) {
+      if (!item.product.isActive) continue;
+      if (_getMainCategory(item) != mainCategory) continue;
+
       final category = item.product.category;
 
-      if (category != null && item.product.isActive) {
+      if (category != null) {
         categories[category.id] = category;
       }
     }
 
-    final result = categories.values.toList();
-    result.sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
+    final result = categories.values.toList()
+      ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
 
     return result;
   }
 
+  List<BranchProduct> _getActiveProducts(List<BranchProduct> products) {
+    return products.where((item) => item.product.isActive).toList();
+  }
+
   List<BranchProduct> _getFilteredProducts(List<BranchProduct> products) {
-    return products.where((item) {
-      if (!item.product.isActive) return false;
+    var result = _getActiveProducts(products);
 
-      if (_selectedCategoryId == null) return true;
+    if (_searchQuery.isNotEmpty) {
+      result = result.where((item) {
+        final name = _normalize(item.product.name);
+        final description = _normalize(item.product.description ?? '');
+        final query = _normalize(_searchQuery);
 
-      return item.product.category?.id == _selectedCategoryId;
-    }).toList();
+        return name.contains(query) || description.contains(query);
+      }).toList();
+    }
+
+    if (_selectedMainCategory == 'Favoriler') {
+      result = result
+          .where((item) => _favoriteProductIds.contains(item.productId))
+          .toList();
+    } else if (_selectedMainCategory != null) {
+      result = result
+          .where((item) => _getMainCategory(item) == _selectedMainCategory)
+          .toList();
+
+      if (_selectedCategoryId != null) {
+        result = result
+            .where((item) => item.product.category?.id == _selectedCategoryId)
+            .toList();
+      }
+    }
+
+    return result;
+  }
+
+  void _selectMainCategory(String category) {
+    setState(() {
+      _selectedMainCategory = category;
+      _selectedCategoryId = null;
+    });
+  }
+
+  Future<void> _toggleFavorite(BranchProduct item) async {
+    if (!_favoritesLoaded) return;
+
+    final wasFavorite = _favoriteProductIds.contains(item.productId);
+
+    setState(() {
+      if (wasFavorite) {
+        _favoriteProductIds.remove(item.productId);
+      } else {
+        _favoriteProductIds.add(item.productId);
+      }
+    });
+
+    try {
+      await _favoriteService.saveFavorites(_favoriteProductIds);
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        if (wasFavorite) {
+          _favoriteProductIds.add(item.productId);
+        } else {
+          _favoriteProductIds.remove(item.productId);
+        }
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Favori değişikliği kaydedilemedi.')),
+      );
+    }
+  }
+
+  // Ürün adlarını gerçek görsel dosyalarıyla eşleştirir.
+  String _getProductImagePath(BranchProduct item) {
+    final name = _slug(item.product.name);
+
+    const exceptions = <String, String>{
+      'san_sebastian': 'sansebastian',
+      'san_sebastian_cheesecake': 'sansebastian',
+      'sansebastian_cheesecake': 'sansebastian',
+      'cilekli_muzlu_waffle': 'cilekli_muzlu_waffle',
+      'sicak_cikolata': 'sicak_cikolata',
+      'red_velvet_kek': 'redvelvet_kek',
+      'limonlu_ice_tea': 'limonlu_icetea',
+      'mangolu_ice_tea': 'mangolu_icetea',
+      'seftalili_ice_tea': 'seftalili_icetea',
+      'karisik_meyve_suyu': 'karisik_meyvesuyu',
+      'tavuk_gogsu': 'tavukgogsu',
+    };
+
+    final fileName = exceptions[name] ?? name;
+
+    final folder = switch (_getMainCategory(item)) {
+      'Atıştırmalıklar' => 'atistirmaliklar',
+      'Tatlılar' => 'tatlilar',
+      'Soğuk İçecekler' => 'soguk-icecekler',
+      _ => 'sicak-icecekler',
+    };
+
+    const jpgFiles = {
+      'karisik_tost',
+      'kasarli_tost',
+      'sade_pogaca',
+      'sucuklu_tost',
+      'maden_suyu',
+    };
+
+    final extension = jpgFiles.contains(fileName) ? 'jpg' : 'jpeg';
+
+    return 'assets/products/$folder/$fileName.$extension';
+  }
+
+  Widget _buildProductImage(BranchProduct item) {
+    return Image.asset(
+      _getProductImagePath(item),
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+      errorBuilder: (context, error, stackTrace) {
+        return Container(
+          color: const Color(0xFFF1E5D8),
+          alignment: Alignment.center,
+          child: Icon(
+            Icons.local_cafe_outlined,
+            size: 42,
+            color: brownColor.withValues(alpha: 0.55),
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _openProductSheet(BranchProduct product) async {
     if (!product.isInStock) return;
 
-    await showModalBottomSheet(
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
+      backgroundColor: Colors.white,
+      barrierColor: Colors.black54,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (context) {
         return ProductCustomizationSheet(
           product: product,
@@ -87,6 +360,11 @@ class _MenuScreenState extends State<MenuScreen> {
   }
 
   void _openCart() {
+    if (widget.onOpenCart != null) {
+      widget.onOpenCart!();
+      return;
+    }
+
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -98,168 +376,726 @@ class _MenuScreenState extends State<MenuScreen> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Menü'),
-        actions: [
-          ListenableBuilder(
-            listenable: widget.cartService,
-            builder: (context, child) {
-              return IconButton(
-                onPressed: _openCart,
-                icon: Badge(
-                  label: Text('${widget.cartService.totalQuantity}'),
-                  isLabelVisible: widget.cartService.totalQuantity > 0,
-                  child: const Icon(Icons.shopping_cart_outlined),
+  Widget _buildHeader() {
+    return ClipPath(
+      clipper: MenuWaveClipper(),
+      child: Container(
+        width: double.infinity,
+        color: pinkColor,
+        padding: EdgeInsets.only(
+          top: MediaQuery.of(context).padding.top + 18,
+          left: 20,
+          right: 20,
+          bottom: 36,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Menü',
+              style: TextStyle(
+                color: brownColor,
+                fontSize: 27,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Container(
+              height: 49,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(15),
+              ),
+              child: TextField(
+                controller: _searchController,
+                onChanged: (value) {
+                  setState(() {
+                    _searchQuery = value;
+                  });
+                },
+                style: TextStyle(color: brownColor, fontSize: 14),
+                decoration: InputDecoration(
+                  hintText: 'Ne aramıştınız?',
+                  hintStyle: TextStyle(
+                    color: brownColor.withValues(alpha: 0.55),
+                    fontSize: 14,
+                  ),
+                  prefixIcon: Icon(Icons.search_rounded, color: brownColor),
+                  suffixIcon: _searchQuery.isNotEmpty
+                      ? IconButton(
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() {
+                              _searchQuery = '';
+                            });
+                          },
+                          icon: Icon(Icons.close, color: brownColor),
+                        )
+                      : null,
+                  border: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
                 ),
-                tooltip: 'Sepetim',
-              );
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Ana kategori butonları biraz büyütüldü.
+  Widget _buildMainCategories() {
+    return SizedBox(
+      height: 64,
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        scrollDirection: Axis.horizontal,
+        itemCount: _mainCategories.length,
+        separatorBuilder: (context, index) {
+          return const SizedBox(width: 9);
+        },
+        itemBuilder: (context, index) {
+          final category = _mainCategories[index];
+          final selected = _selectedMainCategory == category;
+
+          return GestureDetector(
+            onTap: () => _selectMainCategory(category),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.symmetric(horizontal: 19, vertical: 11),
+              decoration: BoxDecoration(
+                color: selected ? brownColor : beigeColor,
+                borderRadius: BorderRadius.circular(13),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                category,
+                style: TextStyle(
+                  color: selected ? Colors.white : brownColor,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  // Alt kategori adlarını ekranda sadeleştirir.
+  // Örnek: Tatlılar / Kurabiyeler -> Kurabiyeler
+  String _getSubcategoryDisplayName(String name) {
+    final parts = name.split(RegExp(r'[/|]'));
+    final displayName = parts.last.trim();
+
+    return displayName.isEmpty ? name : displayName;
+  }
+
+  Widget _buildSubcategories(List<Category> categories) {
+    if (categories.isEmpty) return const SizedBox.shrink();
+
+    return SizedBox(
+      height: 51,
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+        scrollDirection: Axis.horizontal,
+        itemCount: categories.length + 1,
+        separatorBuilder: (context, index) {
+          return const SizedBox(width: 8);
+        },
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            final selected = _selectedCategoryId == null;
+
+            return GestureDetector(
+              onTap: () {
+                setState(() {
+                  _selectedCategoryId = null;
+                });
+              },
+              child: _buildSubcategoryChip('Tümü', selected),
+            );
+          }
+
+          final category = categories[index - 1];
+          final selected = _selectedCategoryId == category.id;
+
+          return GestureDetector(
+            onTap: () {
+              setState(() {
+                _selectedCategoryId = category.id;
+              });
             },
+            child: _buildSubcategoryChip(
+              _getSubcategoryDisplayName(category.name),
+              selected,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildSubcategoryChip(String label, bool selected) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+      decoration: BoxDecoration(
+        color: selected ? const Color(0xFFD59E6C) : const Color(0xFFF2E6D9),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        label,
+        style: TextStyle(
+          color: brownColor,
+          fontSize: 12,
+          fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSectionTitle(String title, {String? subtitle}) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 17, 18, 11),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: TextStyle(
+              color: brownColor,
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              subtitle,
+              style: TextStyle(
+                color: brownColor.withValues(alpha: 0.65),
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFavoriteEmptyState() {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.symmetric(horizontal: 18),
+      padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          Icon(Icons.favorite_border_rounded, size: 34, color: caramelColor),
+          const SizedBox(height: 9),
+          Text(
+            'Henüz favorilerine ürün eklemedin.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: brownColor,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Beğendiğin ürünleri kalp simgesine dokunarak kaydedebilirsin.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: brownColor.withValues(alpha: 0.65),
+              fontSize: 11,
+            ),
           ),
         ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(30),
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              widget.selectedBranch.name,
-              style: const TextStyle(fontSize: 13),
+      ),
+    );
+  }
+
+  // Ürün kartı: Fotoğraf alanı büyütüldü, beyaz bilgi alanı küçültüldü.
+  Widget _buildProductCard(BranchProduct item) {
+    final product = item.product;
+    final isFavorite = _favoriteProductIds.contains(item.productId);
+
+    return GestureDetector(
+      onTap: item.isInStock ? () => _openProductSheet(item) : null,
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(17),
+          boxShadow: [
+            BoxShadow(
+              color: brownColor.withValues(alpha: 0.07),
+              blurRadius: 9,
+              offset: const Offset(0, 3),
             ),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              flex: 7,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _buildProductImage(item),
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: GestureDetector(
+                      onTap: _favoritesLoaded
+                          ? () => _toggleFavorite(item)
+                          : null,
+                      child: Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.94),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          isFavorite
+                              ? Icons.favorite_rounded
+                              : Icons.favorite_border_rounded,
+                          color: isFavorite ? Colors.redAccent : brownColor,
+                          size: 20,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (!item.isInStock)
+                    Container(
+                      color: Colors.black.withValues(alpha: 0.42),
+                      alignment: Alignment.center,
+                      child: const Text(
+                        'Tükendi',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Expanded(
+              flex: 3,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 7, 10, 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      product.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: brownColor,
+                        fontSize: 13,
+                        height: 1.15,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    if (product.description != null &&
+                        product.description!.isNotEmpty)
+                      Text(
+                        product.description!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: brownColor.withValues(alpha: 0.6),
+                          fontSize: 10,
+                        ),
+                      ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            '${item.price.toStringAsFixed(2)} TL',
+                            style: TextStyle(
+                              color: brownColor,
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        Icon(
+                          Icons.add_circle_rounded,
+                          color: item.isInStock
+                              ? caramelColor
+                              : Colors.grey.shade400,
+                          size: 23,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProductGrid(List<BranchProduct> products) {
+    if (products.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 20),
+        child: Center(
+          child: Text(
+            'Bu bölümde henüz ürün bulunmuyor.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: brownColor),
+          ),
+        ),
+      );
+    }
+
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+      itemCount: products.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 13,
+        mainAxisSpacing: 13,
+        childAspectRatio: 0.82,
+      ),
+      itemBuilder: (context, index) {
+        return _buildProductCard(products[index]);
+      },
+    );
+  }
+
+  Widget _buildHomeContent(List<BranchProduct> products) {
+    final favorites = products
+        .where(
+          (item) =>
+              item.product.isActive &&
+              _favoriteProductIds.contains(item.productId),
+        )
+        .toList();
+
+    final popularProducts = products
+        .where((item) => item.product.isActive && item.isInStock)
+        .take(6)
+        .toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionTitle('Senin Favorilerin'),
+        if (favorites.isEmpty)
+          _buildFavoriteEmptyState()
+        else
+          _buildProductGrid(favorites),
+        _buildSectionTitle(
+          'En Çok Sevilen Ürünler',
+          subtitle: 'CupClub menüsünden öne çıkan lezzetler',
+        ),
+        _buildProductGrid(popularProducts),
+      ],
+    );
+  }
+
+  Widget _buildCategoryContent(
+    List<BranchProduct> products,
+    List<Category> categories,
+  ) {
+    final filteredProducts = _getFilteredProducts(products);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (_selectedMainCategory != 'Favoriler')
+          _buildSubcategories(categories),
+        _buildSectionTitle(_selectedMainCategory ?? 'Menü'),
+        _buildProductGrid(filteredProducts),
+      ],
+    );
+  }
+
+  Widget _buildBottomNavigation() {
+    return Container(
+      color: Colors.white,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: _navItem(
+                  index: 0,
+                  icon: Icons.home_rounded,
+                  label: 'Ana Sayfa',
+                  onTap: () {
+                    if (widget.onOpenHome != null) {
+                      widget.onOpenHome!();
+                    } else {
+                      Navigator.pop(context);
+                    }
+                  },
+                ),
+              ),
+              Expanded(
+                child: _navItem(
+                  index: 1,
+                  icon: Icons.restaurant_menu_rounded,
+                  label: 'Menü',
+                  onTap: () {},
+                ),
+              ),
+              Expanded(
+                child: _navItem(
+                  index: 2,
+                  icon: Icons.shopping_bag_outlined,
+                  label: 'Sepetim',
+                  onTap: _openCart,
+                ),
+              ),
+              Expanded(
+                child: _navItem(
+                  index: 3,
+                  icon: Icons.person_outline_rounded,
+                  label: 'Profilim',
+                  onTap: () {
+                    if (widget.onOpenProfile != null) {
+                      widget.onOpenProfile!();
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Profil ekranı açılamadı.'),
+                        ),
+                      );
+                    }
+                  },
+                ),
+              ),
+            ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _navItem({
+    required int index,
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    final selected = index == 1;
+
+    return ListenableBuilder(
+      listenable: widget.cartService,
+      builder: (context, child) {
+        final quantity = widget.cartService.totalQuantity;
+
+        return InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            margin: const EdgeInsets.symmetric(horizontal: 3),
+            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 3),
+            decoration: BoxDecoration(
+              color: selected ? beigeColor : Colors.transparent,
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Icon(icon, color: brownColor, size: 23),
+                    if (index == 2 && quantity > 0)
+                      Positioned(
+                        right: -9,
+                        top: -6,
+                        child: Container(
+                          padding: const EdgeInsets.all(3),
+                          constraints: const BoxConstraints(
+                            minWidth: 16,
+                            minHeight: 16,
+                          ),
+                          decoration: const BoxDecoration(
+                            color: Colors.red,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Text(
+                            '$quantity',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: brownColor,
+                    fontSize: 10,
+                    fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: backgroundColor,
       body: FutureBuilder<List<BranchProduct>>(
         future: _productsFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return Column(
+              children: [
+                _buildHeader(),
+                const Expanded(
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              ],
+            );
           }
 
           if (snapshot.hasError) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('Menü yüklenemedi.'),
-                  const SizedBox(height: 12),
-                  ElevatedButton(
-                    onPressed: () {
-                      setState(_loadProducts);
-                    },
-                    child: const Text('Tekrar Dene'),
+            return Column(
+              children: [
+                _buildHeader(),
+                Expanded(
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Menü yüklenemedi.',
+                          style: TextStyle(color: brownColor),
+                        ),
+                        const SizedBox(height: 12),
+                        ElevatedButton(
+                          onPressed: () {
+                            setState(_loadProducts);
+                          },
+                          child: const Text('Tekrar Dene'),
+                        ),
+                      ],
+                    ),
                   ),
-                ],
-              ),
+                ),
+              ],
             );
           }
 
           final products = snapshot.data ?? [];
 
           if (products.isEmpty) {
-            return const Center(
-              child: Text('Bu şubede henüz ürün bulunmuyor.'),
+            return Column(
+              children: [
+                _buildHeader(),
+                Expanded(
+                  child: Center(
+                    child: Text(
+                      'Bu şubede henüz ürün bulunmuyor.',
+                      style: TextStyle(color: brownColor),
+                    ),
+                  ),
+                ),
+              ],
             );
           }
 
-          final categories = _getCategories(products);
-          final filteredProducts = _getFilteredProducts(products);
+          final categories =
+              _selectedMainCategory != null &&
+                  _selectedMainCategory != 'Favoriler'
+              ? _getSubcategories(products, _selectedMainCategory!)
+              : <Category>[];
 
           return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                height: 60,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  children: [
-                    ChoiceChip(
-                      label: const Text('Tümü'),
-                      selected: _selectedCategoryId == null,
-                      onSelected: (_) {
-                        setState(() {
-                          _selectedCategoryId = null;
-                        });
-                      },
-                    ),
-                    const SizedBox(width: 8),
-                    ...categories.map((category) {
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: Text(category.name),
-                          selected: _selectedCategoryId == category.id,
-                          onSelected: (_) {
-                            setState(() {
-                              _selectedCategoryId = category.id;
-                            });
-                          },
-                        ),
-                      );
-                    }),
-                  ],
-                ),
-              ),
-              const Divider(height: 1),
+              _buildHeader(),
+              _buildMainCategories(),
               Expanded(
-                child: filteredProducts.isEmpty
-                    ? const Center(
-                        child: Text('Bu kategoride ürün bulunamadı.'),
-                      )
-                    : ListView.builder(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: filteredProducts.length,
-                        itemBuilder: (context, index) {
-                          final item = filteredProducts[index];
-                          final product = item.product;
-
-                          return Card(
-                            margin: const EdgeInsets.only(bottom: 12),
-                            child: ListTile(
-                              onTap: item.isInStock
-                                  ? () => _openProductSheet(item)
-                                  : null,
-                              title: Text(product.name),
-                              subtitle: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  if (product.description != null)
-                                    Text(product.description!),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    item.isInStock ? 'Stokta' : 'Tükendi',
-                                    style: TextStyle(
-                                      color: item.isInStock
-                                          ? Colors.green
-                                          : Colors.red,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              trailing: Text(
-                                '${item.price.toStringAsFixed(2)} TL',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              isThreeLine: true,
-                            ),
-                          );
-                        },
-                      ),
+                child: SingleChildScrollView(
+                  child: _selectedMainCategory == null
+                      ? _buildHomeContent(products)
+                      : _buildCategoryContent(products, categories),
+                ),
               ),
             ],
           );
         },
       ),
+      bottomNavigationBar: widget.showBottomNavigation
+          ? _buildBottomNavigation()
+          : null,
     );
   }
 }
+
+class MenuWaveClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) {
+    final path = Path();
+
+    path.lineTo(0, size.height - 20);
+
+    path.quadraticBezierTo(
+      size.width * 0.25,
+      size.height + 5,
+      size.width * 0.5,
+      size.height - 10,
+    );
+
+    path.quadraticBezierTo(
+      size.width * 0.75,
+      size.height - 28,
+      size.width,
+      size.height - 8,
+    );
+
+    path.lineTo(size.width, 0);
+    path.close();
+
+    return path;
+  }
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
+// --------------------------------------------------
+// ÜRÜN ÖZELLEŞTİRME PENCERESİ
+// --------------------------------------------------
 
 class ProductCustomizationSheet extends StatefulWidget {
   final BranchProduct product;
@@ -281,12 +1117,13 @@ class ProductCustomizationSheet extends StatefulWidget {
 }
 
 class _ProductCustomizationSheetState extends State<ProductCustomizationSheet> {
+  static const Color brownColor = Color(0xFF5B3828);
+
   late Future<List<ProductOptionGroup>> _optionsFuture;
 
   final Map<int, Set<int>> _selectedOptions = {};
 
   int _quantity = 1;
-
   bool _showSelectionError = false;
 
   @override
@@ -346,13 +1183,10 @@ class _ProductCustomizationSheetState extends State<ProductCustomizationSheet> {
 
       if (group.maxSelectable == 1) {
         if (group.isRequired) {
-          // Zorunlu seçim kaldırılamaz.
-          // Başka bir seçenek seçilirse öncekinin yerine geçer.
           selectedIds
             ..clear()
             ..add(option.id);
         } else {
-          // İsteğe bağlı seçim tekrar dokunulunca kaldırılır.
           if (selectedIds.contains(option.id)) {
             selectedIds.remove(option.id);
           } else {
@@ -368,12 +1202,13 @@ class _ProductCustomizationSheetState extends State<ProductCustomizationSheet> {
             selectedIds.add(option.id);
           }
         } else {
-          // Çoklu seçimli zorunlu grupta minimum sayı korunur.
           if (!group.isRequired || selectedIds.length > group.minSelectable) {
             selectedIds.remove(option.id);
           }
         }
       }
+
+      _showSelectionError = false;
     });
   }
 
@@ -402,7 +1237,7 @@ class _ProductCustomizationSheetState extends State<ProductCustomizationSheet> {
         .showSnackBar(const SnackBar(content: Text('Ürün sepete eklenemedi.')));
   }
 
-  Widget _buildGroupTitle(ProductOptionGroup group, BuildContext context) {
+  Widget _buildGroupTitle(ProductOptionGroup group) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -411,7 +1246,11 @@ class _ProductCustomizationSheetState extends State<ProductCustomizationSheet> {
           children: [
             Text(
               group.name,
-              style: const TextStyle(fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                color: brownColor,
+                fontWeight: FontWeight.bold,
+                fontSize: 15,
+              ),
             ),
             Text(
               group.isRequired ? 'Gerekli' : 'İsteğe bağlı',
@@ -430,22 +1269,21 @@ class _ProductCustomizationSheetState extends State<ProductCustomizationSheet> {
           group.isRequired
               ? 'Bir seçenek belirleyin'
               : 'Dilerseniz seçim yapabilirsiniz',
-          style: Theme.of(context).textTheme.bodySmall,
+          style: const TextStyle(color: Colors.black54, fontSize: 12),
         ),
       ],
     );
   }
 
-  Widget _buildOptionGroup(ProductOptionGroup group, BuildContext context) {
+  Widget _buildOptionGroup(ProductOptionGroup group) {
     final selectedIds = _selectedOptions[group.id] ?? <int>{};
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Divider(),
-        _buildGroupTitle(group, context),
+        const Divider(color: Color(0xFFE9E2DC)),
+        _buildGroupTitle(group),
         const SizedBox(height: 8),
-
         if (group.maxSelectable == 1 && group.isRequired)
           RadioGroup<int>(
             groupValue: selectedIds.isEmpty ? null : selectedIds.first,
@@ -460,10 +1298,12 @@ class _ProductCustomizationSheetState extends State<ProductCustomizationSheet> {
             child: Column(
               children: group.options.map((option) {
                 return RadioListTile<int>(
+                  activeColor: brownColor,
                   contentPadding: EdgeInsets.zero,
                   title: Text(
                     '${option.name} '
                     '(+${option.additionalPrice.toStringAsFixed(2)} TL)',
+                    style: const TextStyle(color: brownColor, fontSize: 13),
                   ),
                   value: option.id,
                   selected: selectedIds.contains(option.id),
@@ -476,10 +1316,13 @@ class _ProductCustomizationSheetState extends State<ProductCustomizationSheet> {
             final isSelected = selectedIds.contains(option.id);
 
             return CheckboxListTile(
+              activeColor: brownColor,
+              checkColor: Colors.white,
               contentPadding: EdgeInsets.zero,
               title: Text(
                 '${option.name} '
                 '(+${option.additionalPrice.toStringAsFixed(2)} TL)',
+                style: const TextStyle(color: brownColor, fontSize: 13),
               ),
               value: isSelected,
               onChanged: (value) {
@@ -491,172 +1334,205 @@ class _ProductCustomizationSheetState extends State<ProductCustomizationSheet> {
     );
   }
 
+  Widget _buildQuantitySelector() {
+    return Row(
+      children: [
+        IconButton(
+          onPressed: _quantity > 1
+              ? () {
+                  setState(() {
+                    _quantity--;
+                  });
+                }
+              : null,
+          icon: const Icon(Icons.remove_circle_outline, color: brownColor),
+        ),
+        Text(
+          '$_quantity',
+          style: const TextStyle(
+            color: brownColor,
+            fontWeight: FontWeight.bold,
+            fontSize: 16,
+          ),
+        ),
+        IconButton(
+          onPressed: () {
+            setState(() {
+              _quantity++;
+            });
+          },
+          icon: const Icon(Icons.add_circle_outline, color: brownColor),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<ProductOptionGroup>>(
-      future: _optionsFuture,
-      builder: (context, snapshot) {
-        final groups = snapshot.data ?? [];
+    return Material(
+      color: Colors.white,
+      surfaceTintColor: Colors.white,
+      child: FutureBuilder<List<ProductOptionGroup>>(
+        future: _optionsFuture,
+        builder: (context, snapshot) {
+          final groups = snapshot.data ?? [];
+          final selectedOptions = _getSelectedOptions(groups);
+          final total = _calculateTotal(selectedOptions);
+          final hasValidSelections = _hasValidSelections(groups);
 
-        final selectedOptions = _getSelectedOptions(groups);
-
-        final total = _calculateTotal(selectedOptions);
-
-        final hasValidSelections = _hasValidSelections(groups);
-
-        return Padding(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 20,
-            bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-          ),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(context).size.height * 0.85,
+          return Padding(
+            padding: EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 20,
+              bottom: MediaQuery.of(context).viewInsets.bottom + 20,
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade400,
-                      borderRadius: BorderRadius.circular(4),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(context).size.height * 0.85,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  widget.product.product.name,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '${widget.product.price.toStringAsFixed(2)} TL',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 16),
-
-                if (snapshot.connectionState == ConnectionState.waiting)
-                  const Expanded(
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                else if (snapshot.hasError)
-                  Expanded(
-                    child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
+                  const SizedBox(height: 20),
+                  Text(
+                    widget.product.product.name,
+                    style: const TextStyle(
+                      color: brownColor,
+                      fontSize: 21,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '${widget.product.price.toStringAsFixed(2)} TL',
+                    style: const TextStyle(
+                      color: brownColor,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  if (snapshot.connectionState == ConnectionState.waiting)
+                    const Expanded(
+                      child: Center(
+                        child: CircularProgressIndicator(color: brownColor),
+                      ),
+                    )
+                  else if (snapshot.hasError)
+                    Expanded(
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text(
+                              'Ürün seçenekleri yüklenemedi.',
+                              style: TextStyle(color: brownColor),
+                            ),
+                            TextButton(
+                              onPressed: () {
+                                setState(() {
+                                  _optionsFuture = widget.apiService
+                                      .getProductOptions(
+                                        widget.branchId,
+                                        widget.product.productId,
+                                      );
+                                });
+                              },
+                              child: const Text(
+                                'Tekrar Dene',
+                                style: TextStyle(color: brownColor),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    Flexible(
+                      child: ListView(
+                        shrinkWrap: true,
+                        children: groups.map(_buildOptionGroup).toList(),
+                      ),
+                    ),
+                  const Divider(color: Color(0xFFE9E2DC)),
+                  Row(
+                    children: [
+                      _buildQuantitySelector(),
+                      const Spacer(),
+                      Text(
+                        '${total.toStringAsFixed(2)} TL',
+                        style: const TextStyle(
+                          color: brownColor,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_showSelectionError && !hasValidSelections)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
                         children: [
-                          const Text('Ürün seçenekleri yüklenemedi.'),
-                          TextButton(
-                            onPressed: () {
-                              setState(() {
-                                _optionsFuture = widget.apiService
-                                    .getProductOptions(
-                                      widget.branchId,
-                                      widget.product.productId,
-                                    );
-                              });
-                            },
-                            child: const Text('Tekrar Dene'),
+                          const Icon(
+                            Icons.error_outline,
+                            color: Colors.red,
+                            size: 17,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'Lütfen gerekli ürün seçeneklerini belirleyin.',
+                              style: TextStyle(
+                                color: Colors.red.shade700,
+                                fontSize: 12,
+                              ),
+                            ),
                           ),
                         ],
                       ),
                     ),
-                  )
-                else
-                  Flexible(
-                    child: ListView(
-                      shrinkWrap: true,
-                      children: groups.map((group) {
-                        return _buildOptionGroup(group, context);
-                      }).toList(),
-                    ),
-                  ),
-
-                const Divider(),
-
-                Row(
-                  children: [
-                    IconButton(
-                      onPressed: _quantity > 1
-                          ? () {
-                              setState(() {
-                                _quantity--;
-                              });
-                            }
-                          : null,
-                      icon: const Icon(Icons.remove_circle_outline),
-                    ),
-                    Text(
-                      '$_quantity',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    IconButton(
-                      onPressed: () {
-                        setState(() {
-                          _quantity++;
-                        });
-                      },
-                      icon: const Icon(Icons.add_circle_outline),
-                    ),
-                    const Spacer(),
-                    Text(
-                      '${total.toStringAsFixed(2)} TL',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 18,
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: brownColor,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                      ),
+                      onPressed:
+                          snapshot.hasError ||
+                              snapshot.connectionState ==
+                                  ConnectionState.waiting
+                          ? null
+                          : () => _addToCart(groups),
+                      child: const Text(
+                        'Sepete Ekle',
+                        style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
-                  ],
-                ),
-
-                if (_showSelectionError && !hasValidSelections)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.error_outline,
-                          color: Colors.red,
-                          size: 17,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            'Lütfen seçim yapınız.',
-                            style: TextStyle(
-                              color: Colors.red.shade700,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
-
-                const SizedBox(height: 8),
-
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed:
-                        snapshot.hasError ||
-                            snapshot.connectionState == ConnectionState.waiting
-                        ? null
-                        : () => _addToCart(groups),
-                    child: const Text('Sepete Ekle'),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }

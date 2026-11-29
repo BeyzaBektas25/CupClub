@@ -62,6 +62,11 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
+    - assets/products/
+    - assets/products/atistirmaliklar/
+    - assets/products/sicak-icecekler/
+    - assets/products/soguk-icecekler/
+    - assets/products/tatlilar/
 
   # To add assets to your application, add an assets section, like this:
   # assets:
