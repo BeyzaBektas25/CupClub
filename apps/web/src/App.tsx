@@ -7,10 +7,14 @@ import CustomerHome from "./pages/CustomerHome/CustomerHome";
 import BranchSelection from "./pages/BranchSelection/BranchSelection";
 import Menu from "./pages/Menu/Menu";
 import Cart from "./pages/Cart/Cart";
+import Loyalty from "./pages/Loyalty/Loyalty";
+import RewardValidation from "./pages/RewardValidation/RewardValidation";
 
 function App() {
   return (
     <Routes>
+      <Route path="/branch/rewards" element={<RewardValidation />} />
+      <Route path="/loyalty" element={<Loyalty />} />
       <Route path="/cart" element={<Cart />} />
       <Route path="/" element={<Navigate to="/login" replace />} />
       <Route path="/login" element={<Login />} />

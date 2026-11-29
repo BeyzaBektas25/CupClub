@@ -19,7 +19,7 @@ export type CreateBranchData = {
   working_hours?: string;
 };
 
-export function getBranches(token: string) {
+export function getBranches(token?: string) {
   return apiRequest<Branch[]>('/branches', {
     token,
   });

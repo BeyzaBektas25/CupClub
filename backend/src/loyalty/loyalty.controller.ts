@@ -36,12 +36,16 @@ export class LoyaltyController {
   private assertRole(user: AuthUser, ...allowedRoles: string[]) {
     const hasRole = allowedRoles.some((role) => user.roles?.includes(role));
     if (!hasRole) {
-      throw new ForbiddenException('Bu işlem için yeterli yetkiniz bulunmuyor.');
+      throw new ForbiddenException(
+        'Bu işlem için yeterli yetkiniz bulunmuyor.',
+      );
     }
   }
 
   @Get(':userId')
-  @ApiOperation({ summary: 'Müşterinin puan, damga bakiyesini ve hareket geçmişini getirir' })
+  @ApiOperation({
+    summary: 'Müşterinin puan, damga bakiyesini ve hareket geçmişini getirir',
+  })
   getAccount(
     @Param('userId', ParseIntPipe) userId: number,
     @Req() request: any,
@@ -51,7 +55,10 @@ export class LoyaltyController {
   }
 
   @Post('earn')
-  @ApiOperation({ summary: 'Sipariş tutarına göre puan ve damga ekler (yalnızca merkez yönetici)' })
+  @ApiOperation({
+    summary:
+      'Sipariş tutarına göre puan ve damga ekler (yalnızca merkez yönetici)',
+  })
   @ApiBody({
     schema: {
       type: 'object',
@@ -67,11 +74,18 @@ export class LoyaltyController {
     @Req() request: any,
   ) {
     this.assertRole(request.user, 'CENTRAL_ADMIN');
-    return this.loyaltyService.earnFromOrder(body.userId, body.orderId, body.orderAmount);
+    return this.loyaltyService.earnFromOrder(
+      body.userId,
+      body.orderId,
+      body.orderAmount,
+    );
   }
 
   @Post('reverse')
-  @ApiOperation({ summary: 'İptal edilen siparişin puanını ters hareketle geri alır (yalnızca merkez yönetici)' })
+  @ApiOperation({
+    summary:
+      'İptal edilen siparişin puanını ters hareketle geri alır (yalnızca merkez yönetici)',
+  })
   @ApiBody({
     schema: {
       type: 'object',
@@ -90,17 +104,21 @@ export class LoyaltyController {
   }
 
   @Post('qr/generate/:userId')
-  @ApiOperation({ summary: 'Müşteri için tek kullanımlık QR ödül kodu üretir (yalnızca kendi hesabı)' })
+  @ApiOperation({
+    summary: 'Müşteri için seçilen ödüle ait tek kullanımlık QR kodu üretir',
+  })
   generateQR(
     @Param('userId', ParseIntPipe) userId: number,
+    @Body('rewardType') rewardType: string,
     @Req() request: any,
   ) {
     this.assertOwnerOrAdmin(request.user, userId);
-    return this.loyaltyService.generateRewardQR(userId);
+    return this.loyaltyService.generateRewardQR(userId, rewardType);
   }
-
   @Post('qr/consume')
-  @ApiOperation({ summary: 'Şube personelinin QR kodu okutup tüketmesini sağlar' })
+  @ApiOperation({
+    summary: 'Şube personelinin QR kodu okutup tüketmesini sağlar',
+  })
   @ApiBody({
     schema: {
       type: 'object',

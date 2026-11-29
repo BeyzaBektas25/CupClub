@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { getCurrentUser } from "../../services/auth";
 import {
   getBranchOrders,
@@ -90,6 +91,10 @@ function BranchOrders() {
   return (
     <div>
       <h1>Şube Siparişleri</h1>
+
+      <div>
+        <Link to="/branch/rewards">Müşteri Ödül QR Kodunu Doğrula</Link>
+      </div>
 
       <p>Şube No: {branchId}</p>
 

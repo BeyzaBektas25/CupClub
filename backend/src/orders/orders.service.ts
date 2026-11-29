@@ -438,6 +438,7 @@ export class OrdersService {
       where: { branch_id: branchId },
       relations: {
         items: {
+          product: true,
           options: true,
         },
       },
@@ -472,23 +473,12 @@ export class OrdersService {
     }
 
     // Completed ve Delivered siparişin tamamlandığı durumlar olarak kabul edilir.
-    const completedStatuses = ['Completed', 'Delivered'];
+    const completedStatuses = ['Delivered'];
 
     const isNowCompleted = completedStatuses.includes(status);
     const wasAlreadyCompleted = completedStatuses.includes(previousStatus);
 
     // Sipariş ilk kez tamamlandığında puan ve damga kazandır.
-    if (isNowCompleted && !wasAlreadyCompleted) {
-      await this.loyaltyService.earnFromOrder(
-        saved.user_id,
-        saved.id,
-        Number(saved.final_amount),
-      );
-    }
-
-    const isNowCompleted = completedStatuses.includes(status);
-    const wasAlreadyCompleted = completedStatuses.includes(previousStatus);
-
     if (isNowCompleted && !wasAlreadyCompleted) {
       await this.loyaltyService.earnFromOrder(
         saved.user_id,
