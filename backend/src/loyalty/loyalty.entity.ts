@@ -1,4 +1,10 @@
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  CreateDateColumn,
+  UpdateDateColumn,
+} from 'typeorm';
 
 @Entity('LoyaltyAccounts')
 export class LoyaltyAccount {
@@ -26,8 +32,8 @@ export class LoyaltyTransaction {
   @Column()
   loyalty_account_id: number;
 
-  @Column({ nullable: true })
-  order_id: number;
+  @Column({ type: 'int', nullable: true })
+  order_id: number | null;
 
   @Column({ length: 30 })
   transaction_type: string; // 'EARN' | 'REDEEM' | 'REVERSAL'
@@ -52,6 +58,9 @@ export class RewardQR {
 
   @Column({ length: 50 })
   reward_type: string; // Örn: 'FREE_COFFEE'
+
+  @Column({ type: 'int', default: 0 })
+  points_cost: number;
 
   @Column({ length: 100, unique: true })
   qr_code_token: string;

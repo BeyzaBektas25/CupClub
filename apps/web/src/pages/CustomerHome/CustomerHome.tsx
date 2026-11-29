@@ -79,8 +79,13 @@ function CustomerHome() {
         ))
       )}
 
-      <Link to="/menu">Tüm Menüyü Görüntüle</Link>
+      <div>
+        <Link to="/menu">Tüm Menüyü Görüntüle</Link>
+      </div>
 
+      <div>
+        <Link to="/loyalty">Sadakat Kulübüm</Link>
+      </div>
       <h2>Popüler Ürünler</h2>
 
       {products.length === 0 ? (

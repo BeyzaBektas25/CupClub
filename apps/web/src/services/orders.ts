@@ -47,3 +47,21 @@ export function updateOrderStatus(
     },
   });
 }
+export function createOrder(
+  branchId: number,
+  items: {
+    productId: number;
+    quantity: number;
+    optionIds?: number[];
+  }[],
+  token: string
+) {
+  return apiRequest<Order>('/orders', {
+    method: 'POST',
+    token,
+    body: {
+      branchId,
+      items,
+    },
+  });
+}
