@@ -37,6 +37,8 @@ class _StartupScreenState extends State<StartupScreen> {
   final ApiService _apiService = ApiService();
   final BranchStorageService _branchStorage = BranchStorageService();
 
+  static const Duration _minimumSplashDuration = Duration(milliseconds: 2500);
+
   late Future<Widget> _startupFuture;
 
   @override
@@ -45,47 +47,155 @@ class _StartupScreenState extends State<StartupScreen> {
     _startupFuture = _checkSession();
   }
 
-  // Uygulama açıldığında oturumu kontrol eder
+  // Uygulama açıldığında oturumu ve kayıtlı şubeyi kontrol eder.
+  // Açılış ekranının en az 2,5 saniye görünmesini sağlar.
   Future<Widget> _checkSession() async {
+    final stopwatch = Stopwatch()..start();
+
+    Widget destination;
+
     final isValid = await _authService.validateToken();
 
-    // Geçerli bir oturum yoksa giriş ekranına git
+    // Geçerli bir oturum yoksa giriş ekranına git.
     if (!isValid) {
-      return const LoginScreen();
-    }
+      destination = const LoginScreen();
+    } else {
+      // Daha önce seçilmiş şubeyi kontrol et.
+      final savedBranchId = await _branchStorage.getBranchId();
 
-    // Daha önce seçilmiş şubeyi kontrol et
-    final savedBranchId = await _branchStorage.getBranchId();
+      if (savedBranchId == null) {
+        destination = const BranchListScreen();
+      } else {
+        final branchId = int.tryParse(savedBranchId);
 
-    if (savedBranchId == null) {
-      return const BranchListScreen();
-    }
+        if (branchId == null) {
+          destination = const BranchListScreen();
+        } else {
+          // Şubeleri API üzerinden getir.
+          final branches = await _apiService.getBranches();
 
-    final branchId = int.tryParse(savedBranchId);
+          // Kayıtlı şubeyi bul.
+          final matchingBranches = branches.where(
+            (branch) => branch.id == branchId,
+          );
 
-    if (branchId == null) {
-      return const BranchListScreen();
-    }
-
-    // Şubeleri API üzerinden getir
-    final branches = await _apiService.getBranches();
-
-    // Kayıtlı şubeyi bul
-    for (final branch in branches) {
-      if (branch.id == branchId) {
-        return HomeScreen(selectedBranch: branch);
+          if (matchingBranches.isNotEmpty) {
+            destination = HomeScreen(selectedBranch: matchingBranches.first);
+          } else {
+            // Kayıtlı şube artık bulunamıyorsa şube seçimine git.
+            destination = const BranchListScreen();
+          }
+        }
       }
     }
 
-    // Kayıtlı şube artık bulunamıyorsa şube seçimine git
-    return const BranchListScreen();
+    // Kontroller 2,5 saniyeden kısa sürdüyse kalan süreyi bekle.
+    final remainingDuration = _minimumSplashDuration - stopwatch.elapsed;
+
+    if (remainingDuration > Duration.zero) {
+      await Future.delayed(remainingDuration);
+    }
+
+    return destination;
   }
 
-  // Kontrol başarısız olursa tekrar denemeyi sağlar
+  // Kontrol başarısız olursa tekrar denemeyi sağlar.
   void _retry() {
     setState(() {
       _startupFuture = _checkSession();
     });
+  }
+
+  Widget _buildSplashScreen() {
+    return Scaffold(
+      backgroundColor: const Color(0xFFFCF5E9),
+      body: SafeArea(
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Image.asset(
+                'assets/images/cupclub_logo1.png',
+                width: 190,
+                height: 190,
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) {
+                  return const Icon(
+                    Icons.local_cafe_rounded,
+                    size: 115,
+                    color: Color(0xFF7A4A2F),
+                  );
+                },
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'CupClub',
+                style: TextStyle(
+                  color: Color(0xFF7A4A2F),
+                  fontSize: 30,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              const SizedBox(height: 5),
+              const Text(
+                'kahvenin en tatlı hali',
+                style: TextStyle(
+                  color: Color(0xFF7A4A2F),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 30),
+              const SizedBox(
+                width: 23,
+                height: 23,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: Color(0xFF7A4A2F),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildErrorScreen() {
+    return Scaffold(
+      backgroundColor: const Color(0xFFFCF5E9),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.wifi_off_rounded,
+                color: Color(0xFF7A4A2F),
+                size: 48,
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Bağlantı kurulamadı. Lütfen tekrar deneyin.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Color(0xFF5B3828), fontSize: 14),
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: _retry,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF7A4A2F),
+                  foregroundColor: Colors.white,
+                ),
+                child: const Text('Tekrar Dene'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -94,27 +204,11 @@ class _StartupScreenState extends State<StartupScreen> {
       future: _startupFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
+          return _buildSplashScreen();
         }
 
         if (snapshot.hasError) {
-          return Scaffold(
-            body: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('Bağlantı kurulamadı. Lütfen tekrar deneyin.'),
-                  const SizedBox(height: 12),
-                  ElevatedButton(
-                    onPressed: _retry,
-                    child: const Text('Tekrar Dene'),
-                  ),
-                ],
-              ),
-            ),
-          );
+          return _buildErrorScreen();
         }
 
         return snapshot.data ?? const LoginScreen();
