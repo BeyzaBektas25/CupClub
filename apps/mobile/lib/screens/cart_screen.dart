@@ -25,46 +25,249 @@ class _CartScreenState extends State<CartScreen> {
   static const Color brown = Color(0xFF7A4A2F);
   static const Color pink = Color(0xFFECCAB9);
 
-  bool _isSubmitting = false;
-  bool _isCheckingCoupon = false;
-
   final AuthService _authService = AuthService();
   final ApiService _apiService = ApiService();
   final TextEditingController _couponController = TextEditingController();
 
+  bool _isSubmitting = false;
+  bool _isCheckingCoupon = false;
+  bool _isCheckingCampaign = false;
+
   bool _couponApplied = false;
   double _discountAmount = 0;
-  double? _couponCartTotal;
+  double? _serverCartTotal;
+  double? _serverFinalAmount;
+
+  String? _discountLabel;
   String? _couponMessage;
 
-  bool get _isCouponValidForCurrentCart {
-    if (!_couponApplied || _couponCartTotal == null) {
-      return false;
-    }
+  String? _evaluatedCartSignature;
+  String? _lastRequestedSignature;
 
-    return (widget.cartService.totalPrice - _couponCartTotal!).abs() < 0.005;
+  int _evaluationRequestId = 0;
+
+  @override
+  void initState() {
+    super.initState();
+
+    widget.cartService.addListener(_onCartChanged);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _evaluateCart();
+    });
   }
 
-  double get _finalTotal {
-    if (_isCouponValidForCurrentCart) {
-      return (widget.cartService.totalPrice - _discountAmount)
-          .clamp(0, double.infinity)
-          .toDouble();
+  String _getCartSignature() {
+    final items = widget.cartService.items;
+
+    return items
+        .map((item) {
+          final optionIds =
+              item.selectedOptions.map((option) => option.id).toList()..sort();
+
+          return '${item.productId}:${item.quantity}:${optionIds.join(',')}';
+        })
+        .join('|');
+  }
+
+  bool get _hasCurrentEvaluation {
+    return _evaluatedCartSignature != null &&
+        _evaluatedCartSignature == _getCartSignature();
+  }
+
+  double get _displayCartTotal {
+    if (_hasCurrentEvaluation && _serverCartTotal != null) {
+      return _serverCartTotal!;
     }
 
     return widget.cartService.totalPrice;
   }
 
+  double get _finalTotal {
+    if (_hasCurrentEvaluation && _serverFinalAmount != null) {
+      return _serverFinalAmount!;
+    }
+
+    return widget.cartService.totalPrice;
+  }
+
+  bool get _hasCurrentDiscount {
+    return _hasCurrentEvaluation && _discountAmount > 0;
+  }
+
+  void _onCartChanged() {
+    if (!mounted) return;
+
+    final signature = _getCartSignature();
+
+    if (signature == _lastRequestedSignature) return;
+
+    final shouldRecheckCoupon = _couponApplied;
+    final couponCode = shouldRecheckCoupon
+        ? _couponController.text.trim()
+        : null;
+
+    _evaluateCart(couponCode: couponCode, couponAttempt: shouldRecheckCoupon);
+  }
+
+  Future<void> _evaluateCart({
+    String? couponCode,
+    bool couponAttempt = false,
+  }) async {
+    if (!mounted) return;
+
+    final items = widget.cartService.items;
+
+    if (items.isEmpty) {
+      _evaluationRequestId++;
+      _lastRequestedSignature = null;
+
+      setState(() {
+        _isCheckingCampaign = false;
+        _isCheckingCoupon = false;
+        _couponApplied = false;
+        _discountAmount = 0;
+        _serverCartTotal = null;
+        _serverFinalAmount = null;
+        _discountLabel = null;
+        _evaluatedCartSignature = null;
+      });
+
+      return;
+    }
+
+    final signature = _getCartSignature();
+
+    if (!couponAttempt && signature == _lastRequestedSignature) {
+      return;
+    }
+
+    final requestId = ++_evaluationRequestId;
+    _lastRequestedSignature = signature;
+
+    final orderItems = items.map((item) {
+      return <String, dynamic>{
+        'productId': item.productId,
+        'quantity': item.quantity,
+        'optionIds': item.selectedOptions.map((option) => option.id).toList(),
+      };
+    }).toList();
+
+    setState(() {
+      if (couponAttempt) {
+        _isCheckingCoupon = true;
+      } else {
+        _isCheckingCampaign = true;
+      }
+
+      if (couponAttempt) {
+        _couponMessage = null;
+      }
+    });
+
+    try {
+      final result = await _apiService.evaluateCart(
+        cartTotal: widget.cartService.totalPrice,
+        branchId: widget.branchId,
+        items: orderItems,
+        couponCode: couponAttempt ? couponCode : null,
+      );
+
+      if (!mounted || requestId != _evaluationRequestId) return;
+
+      final campaign = result['appliedCampaign'];
+
+      if (couponAttempt && campaign == null) {
+        throw Exception('Kupon uygulanamadı.');
+      }
+
+      final discount =
+          double.tryParse(result['discountAmount']?.toString() ?? '') ?? 0;
+
+      final serverTotal =
+          double.tryParse(result['cartTotal']?.toString() ?? '') ??
+          widget.cartService.totalPrice;
+
+      final serverFinal =
+          double.tryParse(result['finalAmount']?.toString() ?? '') ??
+          (serverTotal - discount).clamp(0, double.infinity).toDouble();
+
+      final isCoupon = result['isCoupon'] == true || couponAttempt;
+
+      setState(() {
+        _couponApplied = couponAttempt && campaign != null;
+        _discountAmount = discount;
+        _serverCartTotal = serverTotal;
+        _serverFinalAmount = serverFinal;
+        _discountLabel = discount > 0
+            ? (isCoupon ? 'Kupon İndirimi' : 'Kampanya İndirimi')
+            : null;
+        _evaluatedCartSignature = signature;
+
+        if (couponAttempt && campaign != null) {
+          _couponMessage = 'Kupon başarıyla uygulandı.';
+        } else if (!couponAttempt) {
+          _couponMessage = null;
+        }
+      });
+    } catch (e) {
+      if (!mounted || requestId != _evaluationRequestId) return;
+
+      setState(() {
+        _evaluatedCartSignature = signature;
+        _serverCartTotal = null;
+        _serverFinalAmount = null;
+        _discountAmount = 0;
+        _discountLabel = null;
+
+        if (couponAttempt) {
+          _couponApplied = false;
+          _couponMessage = _getCouponErrorMessage(e);
+        }
+      });
+    } finally {
+      if (mounted && requestId == _evaluationRequestId) {
+        setState(() {
+          _isCheckingCoupon = false;
+          _isCheckingCampaign = false;
+        });
+      }
+    }
+  }
+
+  String _getCouponErrorMessage(Object error) {
+    final message = error.toString().toLowerCase();
+
+    if (message.contains('daha önce') ||
+        message.contains('already used') ||
+        message.contains('already redeemed') ||
+        message.contains('previously used')) {
+      return 'Bu kupon kodunu daha önce kullandınız.';
+    }
+
+    return 'Girdiğiniz kupon kodu hatalı veya geçersiz.';
+  }
+
   void _onCouponChanged(String value) {
+    final hadCoupon = _couponApplied;
+
     setState(() {
       _couponMessage = null;
 
-      if (_couponApplied) {
+      if (hadCoupon) {
         _couponApplied = false;
         _discountAmount = 0;
-        _couponCartTotal = null;
+        _discountLabel = null;
+        _serverCartTotal = null;
+        _serverFinalAmount = null;
+        _evaluatedCartSignature = null;
+        _lastRequestedSignature = null;
       }
     });
+
+    if (hadCoupon) {
+      _evaluateCart();
+    }
   }
 
   Future<void> _applyCoupon() async {
@@ -73,74 +276,36 @@ class _CartScreenState extends State<CartScreen> {
     if (couponCode.isEmpty) {
       setState(() {
         _couponMessage = 'Lütfen bir kupon kodu girin.';
-        _couponApplied = false;
       });
       return;
     }
 
-    if (_isCheckingCoupon || widget.cartService.items.isEmpty) {
+    if (_isCheckingCoupon ||
+        _isCheckingCampaign ||
+        _isSubmitting ||
+        widget.cartService.items.isEmpty) {
       return;
     }
 
-    setState(() {
-      _isCheckingCoupon = true;
-      _couponMessage = null;
-      _couponApplied = false;
-      _discountAmount = 0;
-      _couponCartTotal = null;
-    });
+    _lastRequestedSignature = null;
 
-    try {
-      final cartTotal = widget.cartService.totalPrice;
-
-      final result = await _apiService.evaluateCoupon(
-        cartTotal: cartTotal,
-        couponCode: couponCode,
-      );
-
-      final campaign = result['appliedCampaign'];
-
-      if (campaign == null) {
-        throw Exception('Bu kupon mevcut sepetiniz için uygulanamıyor.');
-      }
-
-      final discount =
-          double.tryParse(result['discountAmount']?.toString() ?? '') ?? 0;
-
-      if (!mounted) return;
-
-      setState(() {
-        _couponApplied = true;
-        _discountAmount = discount;
-        _couponCartTotal = cartTotal;
-        _couponMessage = 'Kupon başarıyla uygulandı.';
-      });
-    } catch (e) {
-      if (!mounted) return;
-
-      setState(() {
-        _couponApplied = false;
-        _discountAmount = 0;
-        _couponCartTotal = null;
-        _couponMessage = e.toString().replaceFirst('Exception: ', '');
-      });
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isCheckingCoupon = false;
-        });
-      }
-    }
+    await _evaluateCart(couponCode: couponCode, couponAttempt: true);
   }
 
   void _removeCoupon() {
     setState(() {
       _couponApplied = false;
       _discountAmount = 0;
-      _couponCartTotal = null;
+      _discountLabel = null;
+      _serverCartTotal = null;
+      _serverFinalAmount = null;
+      _evaluatedCartSignature = null;
+      _lastRequestedSignature = null;
       _couponMessage = 'Kupon kaldırıldı.';
       _couponController.clear();
     });
+
+    _evaluateCart();
   }
 
   Future<void> _completeOrder() async {
@@ -161,13 +326,13 @@ class _CartScreenState extends State<CartScreen> {
         };
       }).toList();
 
+      final useCoupon = _couponApplied && _hasCurrentEvaluation;
+
       final order = await _apiService.createOrder(
         userId: userId,
         branchId: widget.branchId,
         items: orderItems,
-        couponCode: _isCouponValidForCurrentCart
-            ? _couponController.text.trim()
-            : null,
+        couponCode: useCoupon ? _couponController.text.trim() : null,
       );
 
       final orderId = int.parse(order['id'].toString());
@@ -189,8 +354,13 @@ class _CartScreenState extends State<CartScreen> {
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Sipariş oluşturulamadı: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Sipariş oluşturulamadı: ${e.toString().replaceFirst('Exception: ', '')}',
+          ),
+        ),
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -202,6 +372,7 @@ class _CartScreenState extends State<CartScreen> {
 
   @override
   void dispose() {
+    widget.cartService.removeListener(_onCartChanged);
     _couponController.dispose();
     super.dispose();
   }
@@ -211,8 +382,6 @@ class _CartScreenState extends State<CartScreen> {
       listenable: widget.cartService,
       builder: (context, child) {
         final items = widget.cartService.items;
-        final cartTotal = widget.cartService.totalPrice;
-        final couponIsCurrent = _isCouponValidForCurrentCart;
 
         if (items.isEmpty) {
           return const Center(
@@ -240,6 +409,8 @@ class _CartScreenState extends State<CartScreen> {
           );
         }
 
+        final couponIsCurrent = _couponApplied && _hasCurrentEvaluation;
+
         return Column(
           children: [
             Expanded(
@@ -247,10 +418,8 @@ class _CartScreenState extends State<CartScreen> {
                 padding: const EdgeInsets.all(16),
                 itemCount: items.length,
                 itemBuilder: (context, index) {
-                  final item = items[index];
-
                   return _CartItemCard(
-                    item: item,
+                    item: items[index],
                     cartService: widget.cartService,
                   );
                 },
@@ -280,7 +449,10 @@ class _CartScreenState extends State<CartScreen> {
                           child: TextField(
                             controller: _couponController,
                             textCapitalization: TextCapitalization.characters,
-                            enabled: !_isCheckingCoupon && !_isSubmitting,
+                            enabled:
+                                !_isCheckingCoupon &&
+                                !_isSubmitting &&
+                                !_isCheckingCampaign,
                             decoration: InputDecoration(
                               hintText: 'Kupon kodunuzu girin',
                               filled: true,
@@ -309,6 +481,7 @@ class _CartScreenState extends State<CartScreen> {
                           ),
                           onPressed:
                               _isCheckingCoupon ||
+                                  _isCheckingCampaign ||
                                   _isSubmitting ||
                                   _couponController.text.trim().isEmpty
                               ? null
@@ -356,7 +529,7 @@ class _CartScreenState extends State<CartScreen> {
                       const Padding(
                         padding: EdgeInsets.only(top: 6),
                         child: Text(
-                          'Sepet tutarı değişti. Kuponu yeniden uygulayın.',
+                          'Sepetiniz değişti. Kupon yeniden kontrol ediliyor.',
                           style: TextStyle(color: Colors.orange, fontSize: 13),
                         ),
                       ),
@@ -365,17 +538,17 @@ class _CartScreenState extends State<CartScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Text('Ara Toplam'),
-                        Text('${cartTotal.toStringAsFixed(2)} TL'),
+                        Text('${_displayCartTotal.toStringAsFixed(2)} TL'),
                       ],
                     ),
-                    if (couponIsCurrent) ...[
+                    if (_hasCurrentDiscount) ...[
                       const SizedBox(height: 6),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
-                            'Kupon İndirimi',
-                            style: TextStyle(color: Colors.green),
+                          Text(
+                            _discountLabel ?? 'Kampanya İndirimi',
+                            style: const TextStyle(color: Colors.green),
                           ),
                           Text(
                             '-${_discountAmount.toStringAsFixed(2)} TL',
@@ -387,12 +560,19 @@ class _CartScreenState extends State<CartScreen> {
                         ],
                       ),
                     ],
+                    if (_isCheckingCampaign) ...[
+                      const SizedBox(height: 7),
+                      const Text(
+                        'Kampanyalar kontrol ediliyor...',
+                        style: TextStyle(color: brown, fontSize: 12),
+                      ),
+                    ],
                     const Divider(height: 20),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Text(
-                          'Toplam',
+                          'Ödenecek Tutar',
                           style: TextStyle(
                             color: brown,
                             fontWeight: FontWeight.bold,
@@ -647,9 +827,7 @@ class _MyOrdersTabState extends State<_MyOrdersTab> {
           ),
           actions: [
             TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, false);
-              },
+              onPressed: () => Navigator.pop(dialogContext, false),
               child: const Text('Vazgeç', style: TextStyle(color: brown)),
             ),
             ElevatedButton(
@@ -657,9 +835,7 @@ class _MyOrdersTabState extends State<_MyOrdersTab> {
                 backgroundColor: brown,
                 foregroundColor: Colors.white,
               ),
-              onPressed: () {
-                Navigator.pop(dialogContext, true);
-              },
+              onPressed: () => Navigator.pop(dialogContext, true),
               child: const Text('Siparişi iptal et'),
             ),
           ],
@@ -741,6 +917,7 @@ class _MyOrdersTabState extends State<_MyOrdersTab> {
     final canCancel = _cancellableStatuses.contains(status);
     final isCancelling = _cancellingOrderId == orderId;
     final canTrack = status != 'Cancelled' && status != 'Delivered';
+
     return Card(
       color: Colors.white,
       elevation: 1,

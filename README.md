@@ -38,13 +38,21 @@ docker-compose up -d
 ```
 
 ### 2. Backend Sunucusunu (NestJS API) Başlatma
-Yeni bir terminal açarak `backend` klasörüne geçin ve sunucuyu başlatın:
+Önce ortam değişkenleri dosyasını oluşturun. `backend/.env.example` dosyasının içindeki değerler, 1. adımdaki Docker veritabanıyla birebir uyumludur; dosyayı **olduğu gibi kopyalamanız** yeterlidir:
 
 ```bash
 cd backend
+cp .env.example .env        # Windows PowerShell: Copy-Item .env.example .env
+```
+
+Ardından bağımlılıkları kurup sunucuyu başlatın:
+
+```bash
 npm install
 npm run start:dev
 ```
+
+> `.env` dosyası gizli bilgi içerebileceği için `.gitignore` ile Git dışında tutulur; her geliştirici kendi kopyasını oluşturur.
 
 * **API Base URL:** `http://localhost:3000/api`
 * **Swagger / OpenAPI Dokümantasyonu:** [http://localhost:3000/swagger](http://localhost:3000/swagger)
@@ -62,16 +70,29 @@ cd apps/mobile
 flutter pub get
 flutter run
 ```
-*(Not: Android Emülatör üzerinden yerel sunucuya bağlanırken API adresi olarak `http://10.0.2` kullanılmalıdır).*
+*(Not: Android Emülatör üzerinden yerel sunucuya bağlanırken API adresi olarak `http://10.0.2.2:3000` kullanılmalıdır).*
 
 ---
 
 ## 🧪 Demo Hesapları ve Test Bilgileri
 
-* **Örnek Şube Personeli (Kadıköy Şubesi - ID: 1):**
-  * **E-posta:** `kadikoy.personel@cupclub.com`
-  * **Şifre:** `123456`
-  * **Yetki Kuralı:** `x-user-role: BRANCH_STAFF` ve `x-branch-id: 1` başlıklarıyla yalnızca 1 numaralı şubenin siparişlerini yönetebilir; diğer şubelere erişim denemesi `403 Forbidden` döner.
+Kimlik doğrulama **JWT** ile yapılır. Swagger üzerinden test akışı:
+
+1. `POST /api/auth/register` ile kayıt olun (varsayılan rol: `CUSTOMER`).
+2. `POST /api/auth/login` ile giriş yapıp dönen `access_token` değerini kopyalayın.
+3. Swagger sayfasında **Authorize** butonuna token'ı yapıştırın.
+
+* **Şube personeli oluşturma (Kadıköy Şubesi - ID: 1):** Önce yukarıdaki gibi bir kullanıcı kaydedin (örn. `staff1@cupclub.com`), ardından veritabanında rolünü yükseltin:
+
+  ```bash
+  docker exec -it cupclub_db psql -U cupclub_admin -d cupclub_db
+  ```
+  ```sql
+  UPDATE "UserRoles" SET role_id = 2, branch_id = 1
+  WHERE user_id = (SELECT id FROM "Users" WHERE email = 'staff1@cupclub.com');
+  ```
+
+  * **Yetki Kuralı:** `BRANCH_STAFF` rolündeki personel yalnızca **kendi şubesinin** siparişlerini yönetebilir; başka bir şubenin siparişine müdahale `403 Forbidden` döner. Sipariş durumları yalnızca izin verilen sırayla değişebilir (`Pending → Accepted → Preparing → Ready → Delivered`); geçersiz geçiş `400 Bad Request` döner.
 * **Örnek Kupon Kodu:** `WELCOME20` *(200 TL ve üzeri sepetlerde %20 indirim uygular)*
 
 ---

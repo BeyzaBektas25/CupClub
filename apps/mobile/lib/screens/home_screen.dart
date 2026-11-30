@@ -818,13 +818,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     for (final popularName in _popularProductNames) {
       final normalizedTarget = _normalizeProductName(popularName);
 
+      // Yalnızca tam ürün adı eşleşir.
+      // Böylece "Brownie Kurabiye", "Brownie" ile karıştırılmaz.
       final match = availableProducts.cast<BranchProduct?>().firstWhere((item) {
         if (item == null) return false;
 
         final normalizedName = _normalizeProductName(item.product.name);
 
-        return normalizedName == normalizedTarget ||
-            normalizedName.contains(normalizedTarget);
+        return normalizedName == normalizedTarget;
       }, orElse: () => null);
 
       if (match != null) {
@@ -840,7 +841,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   String? _getPopularProductImagePath(BranchProduct item) {
     final normalizedName = _normalizeProductName(item.product.name);
 
-    if (normalizedName.startsWith('san sebastian')) {
+    if (normalizedName == 'san sebastian') {
       return 'assets/products/tatlilar/sansebastian.jpeg';
     }
 
