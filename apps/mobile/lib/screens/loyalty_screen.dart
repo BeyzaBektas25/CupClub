@@ -22,13 +22,11 @@ class LoyaltyScreen extends StatefulWidget {
 }
 
 class _Reward {
-  final String rewardType;
   final String name;
   final int pointsCost;
   final List<String> productNames;
 
   const _Reward({
-    required this.rewardType,
     required this.name,
     required this.pointsCost,
     required this.productNames,
@@ -56,76 +54,49 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
   DateTime? _qrExpiresAt;
   String? _errorMessage;
 
-  String? _selectedQrRewardType;
-
   static const List<_Reward> _rewards = [
     _Reward(
-      rewardType: 'TURKISH_COFFEE',
       name: 'Türk Kahvesi',
       pointsCost: 100,
       productNames: ['turk kahvesi', 'turk kahvesi sade'],
     ),
     _Reward(
-      rewardType: 'FILTER_COFFEE',
       name: 'Filtre Kahve',
       pointsCost: 100,
       productNames: ['filtre kahve', 'filter coffee'],
     ),
+    _Reward(name: 'Espresso', pointsCost: 100, productNames: ['espresso']),
     _Reward(
-      rewardType: 'ESPRESSO',
-      name: 'Espresso',
-      pointsCost: 100,
-      productNames: ['espresso'],
-    ),
-    _Reward(
-      rewardType: 'ICED_AMERICANO',
       name: 'Iced Americano',
       pointsCost: 150,
       productNames: ['iced americano', 'buzlu americano'],
     ),
     _Reward(
-      rewardType: 'APPLE_COOKIE',
       name: 'Elmalı Kurabiye',
       pointsCost: 150,
       productNames: ['elmali kurabiye', 'apple cookie'],
     ),
+    _Reward(name: 'Brownie', pointsCost: 200, productNames: ['brownie']),
     _Reward(
-      rewardType: 'BROWNIE',
-      name: 'Brownie',
-      pointsCost: 200,
-      productNames: ['brownie'],
-    ),
-    _Reward(
-      rewardType: 'CHERRY_BROWNIE',
       name: 'Vişneli Brownie',
       pointsCost: 200,
       productNames: ['visneli brownie', 'cherry brownie'],
     ),
     _Reward(
-      rewardType: 'ICED_LATTE',
       name: 'Iced Latte',
       pointsCost: 200,
       productNames: ['iced latte', 'buzlu latte'],
     ),
     _Reward(
-      rewardType: 'ICED_MOCHA',
       name: 'Iced Mocha',
       pointsCost: 200,
       productNames: ['iced mocha', 'buzlu mocha'],
     ),
   ];
 
-  _Reward get _selectedQrReward {
-    return _rewards.firstWhere(
-      (reward) => reward.rewardType == _selectedQrRewardType,
-      orElse: () => _rewards.first,
-    );
-  }
-
   @override
   void initState() {
     super.initState();
-    _selectedQrRewardType = _rewards.first.rewardType;
     _loadData();
   }
 
@@ -143,6 +114,12 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
         .trim();
   }
 
+  int _readInt(dynamic value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
   Future<void> _loadData() async {
     try {
       final userId = await _authService.getCurrentUserId();
@@ -155,16 +132,15 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
       final loyaltyResult = results[0] as Map<String, dynamic>;
       final products = results[1] as List<BranchProduct>;
 
-      final account = loyaltyResult['account'] as Map<String, dynamic>?;
+      // Backend yanıtındaki account nesnesini kullan.
+      final account =
+          loyaltyResult['account'] as Map<String, dynamic>? ?? loyaltyResult;
 
       if (!mounted) return;
 
       setState(() {
-        _totalPoints = int.tryParse('${account?['total_points'] ?? 0}') ?? 0;
-
-        _currentStamps =
-            int.tryParse('${account?['current_stamps'] ?? 0}') ?? 0;
-
+        _totalPoints = _readInt(account['total_points']);
+        _currentStamps = _readInt(account['current_stamps']);
         _branchProducts = products;
         _isLoading = false;
         _errorMessage = null;
@@ -237,7 +213,7 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
     return 'assets/products/$folder/$fileName.$extension';
   }
 
-  void _addRewardToCart(_Reward reward) {
+  Future<void> _addRewardToCart(_Reward reward) async {
     if (_totalPoints < reward.pointsCost) {
       _showMessage('Bu ödül için yeterli puanın bulunmuyor.');
       return;
@@ -255,59 +231,54 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
       return;
     }
 
-    final result = widget.cartService.addRewardItem(
-      product,
-      pointsCost: reward.pointsCost,
-    );
+    try {
+      final result = await widget.cartService.addRewardItem(
+        product,
+        pointsCost: reward.pointsCost,
+      );
 
-    switch (result) {
-      case CartAddResult.added:
+      if (!mounted) return;
+
+      if (result == CartAddResult.added) {
+        // Sepete ekleme tamamlandıktan sonra bakiyeyi backend'den yenile.
+        await _loadData();
+
         _showMessage('${reward.name} ödülü sepetine eklendi.');
-        break;
-      case CartAddResult.outOfStock:
+      } else if (result == CartAddResult.outOfStock) {
         _showMessage('Bu ürün şu anda stokta bulunmuyor.');
-        break;
-      case CartAddResult.differentBranch:
+      } else if (result == CartAddResult.differentBranch) {
         _showMessage('Sepetinde farklı bir şubeye ait ürün bulunuyor.');
-        break;
+      } else if (result == CartAddResult.insufficientPoints) {
+        await _loadData();
+        _showMessage('Bu ödül için yeterli puanın bulunmuyor.');
+      } else {
+        _showMessage('Ödül sepete eklenemedi.');
+      }
+    } catch (e) {
+      _showMessage(_getFriendlyError(e));
     }
-  }
-
-  void _onQrRewardChanged(String? rewardType) {
-    if (rewardType == null) return;
-
-    setState(() {
-      _selectedQrRewardType = rewardType;
-      _qrToken = null;
-      _qrExpiresAt = null;
-      _errorMessage = null;
-    });
   }
 
   Future<void> _generateQr() async {
-    final reward = _selectedQrReward;
-
-    if (_totalPoints < reward.pointsCost) {
-      _showMessage(
-        '${reward.name} ödülü için ${reward.pointsCost} puan gerekiyor.',
-      );
+    if (_currentStamps < 10) {
+      _showMessage('Ücretsiz Türk kahvesi QR kodu için 10 damga gerekiyor.');
       return;
     }
+
+    if (_isGeneratingQr) return;
 
     setState(() {
       _isGeneratingQr = true;
       _errorMessage = null;
-      _qrToken = null;
-      _qrExpiresAt = null;
     });
 
     try {
       final userId = await _authService.getCurrentUserId();
 
-      // Backend endpoint'i rewardType parametresini zorunlu bekliyor.
+      // Bu QR puan kullanmaz. Backend damga uygunluğunu kontrol eder.
       final result = await _apiService.generateRewardQr(
         userId,
-        reward.rewardType,
+        'TURKISH_COFFEE',
       );
 
       final token =
@@ -326,6 +297,8 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
             : null;
         _isGeneratingQr = false;
       });
+
+      _showMessage('Ücretsiz Türk kahvesi QR kodun oluşturuldu.');
     } catch (e) {
       if (!mounted) return;
 
@@ -344,8 +317,8 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
       return 'Bu ödülü almak için yeterli puanın bulunmuyor.';
     }
 
-    if (message.contains('Geçersiz ödül')) {
-      return 'Seçilen ödül şu anda kullanılamıyor.';
+    if (message.contains('damga') || message.contains('Damga')) {
+      return 'Ücretsiz kahve QR kodu için 10 damganı tamamlamalısın.';
     }
 
     if (message.contains('401') || message.contains('Unauthorized')) {
@@ -574,8 +547,7 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
   }
 
   Widget _buildQrSection() {
-    final selectedReward = _selectedQrReward;
-    final hasEnoughPoints = _totalPoints >= selectedReward.pointsCost;
+    final canGenerate = _currentStamps >= 10;
 
     return Container(
       width: double.infinity,
@@ -590,7 +562,8 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
           const Icon(Icons.qr_code_2_rounded, color: brown, size: 38),
           const SizedBox(height: 8),
           const Text(
-            'QR Kod ile Ödülünü Al',
+            'QR Kod ile Ücretsiz Türk Kahveni Al',
+            textAlign: TextAlign.center,
             style: TextStyle(
               color: brown,
               fontSize: 18,
@@ -599,56 +572,18 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Ödülünü seç, QR kodunu oluştur ve şubedeki görevliye göster.',
+            '10 damganı tamamladığında ücretsiz Türk kahveni '
+            'almak için QR kodunu oluştur ve şubedeki görevliye göster.',
             textAlign: TextAlign.center,
             style: TextStyle(color: Colors.black54, fontSize: 13),
           ),
-          const SizedBox(height: 18),
-          DropdownButtonFormField<String>(
-            initialValue: _selectedQrRewardType,
-            isExpanded: true,
-            decoration: InputDecoration(
-              labelText: 'Almak istediğin ödül',
-              labelStyle: const TextStyle(color: brown),
-              filled: true,
-              fillColor: cream,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 12,
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(13),
-                borderSide: const BorderSide(color: beige),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(13),
-                borderSide: const BorderSide(color: brown, width: 1.5),
-              ),
-            ),
-            items: _rewards.map((reward) {
-              return DropdownMenuItem<String>(
-                value: reward.rewardType,
-                child: Text(
-                  '${reward.name} - ${reward.pointsCost} puan',
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: brown, fontSize: 13),
-                ),
-              );
-            }).toList(),
-            onChanged: _isGeneratingQr ? null : _onQrRewardChanged,
-          ),
-          const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              hasEnoughPoints
-                  ? 'Mevcut puanın: $_totalPoints'
-                  : 'Bu ödül için ${selectedReward.pointsCost} puan gerekiyor. Mevcut puanın: $_totalPoints',
-              style: TextStyle(
-                color: hasEnoughPoints ? brown : Colors.redAccent,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
+          const SizedBox(height: 14),
+          Text(
+            'Damga durumun: $_currentStamps / 10',
+            style: TextStyle(
+              color: canGenerate ? brown : Colors.black54,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 18),
@@ -667,9 +602,9 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            Text(
-              '${selectedReward.name} ödül QR kodun',
-              style: const TextStyle(color: brown, fontWeight: FontWeight.bold),
+            const Text(
+              'Ücretsiz Türk Kahvesi',
+              style: TextStyle(color: brown, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 5),
             const Text(
@@ -688,9 +623,7 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
-              onPressed: _isGeneratingQr || !hasEnoughPoints
-                  ? null
-                  : _generateQr,
+              onPressed: _isGeneratingQr || !canGenerate ? null : _generateQr,
               icon: _isGeneratingQr
                   ? const SizedBox(
                       width: 18,
@@ -719,6 +652,14 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
               ),
             ),
           ),
+          if (!canGenerate) ...[
+            const SizedBox(height: 10),
+            const Text(
+              'QR kod oluşturmak için 10 damganı tamamlamalısın.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.black54, fontSize: 12),
+            ),
+          ],
         ],
       ),
     );
@@ -794,7 +735,8 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
                   ),
                   const SizedBox(height: 5),
                   const Text(
-                    'Puanlarını kullanarak istediğin ödülü sepetine ekle.',
+                    'Puanlarını kullanarak istediğin ödülü '
+                    'sepetine ekle.',
                     style: TextStyle(color: Colors.black54, fontSize: 13),
                   ),
                   const SizedBox(height: 14),
