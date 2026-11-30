@@ -1,4 +1,3 @@
-
 BEGIN;
 
 -- 1. Menü kategorilerini ekle
