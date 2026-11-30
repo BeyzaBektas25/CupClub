@@ -26,7 +26,12 @@ export class CatalogService {
 
   getBranchMenu(branchId: number) {
     return this.branchProductRepo.find({
-      where: { branch_id: branchId },
+      where: {
+        branch_id: branchId,
+        product: {
+          is_active: true,
+        },
+      },
       relations: {
         product: {
           category: true,

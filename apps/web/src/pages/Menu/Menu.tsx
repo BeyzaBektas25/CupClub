@@ -5,6 +5,7 @@ import { addToCart } from "../../services/cart";
 import { getCurrentUser } from "../../services/auth";
 import CustomerNav from "../../components/CustomerNav";
 import "./Menu.css";
+import { getProductImage } from "../../utils/productImages";
 
 function Menu() {
   const navigate = useNavigate();
@@ -92,21 +93,31 @@ function Menu() {
           return favoriteIds.includes(item.id);
 
         case "Sıcak İçecekler":
-          return categoryName === "Sıcak Kahveler";
+          return categoryName.startsWith("Sıcak İçecekler /");
 
         case "Soğuk İçecekler":
-          return categoryName === "Soğuk İçecekler";
+          return categoryName.startsWith("Soğuk İçecekler /");
 
         case "Tatlılar":
-          return categoryName === "Tatlılar";
+          return categoryName.startsWith("Tatlılar /");
 
         case "Atıştırmalıklar":
+          return categoryName === "Atıştırmalıklar";
+
         case "Soğuk Kahveler":
+          return categoryName === "Soğuk İçecekler / Soğuk Kahveler";
+
         case "Soğuk Çaylar":
+          return categoryName === "Soğuk İçecekler / Soğuk Çaylar";
+
         case "Milkshake Çeşitleri":
+          return categoryName === "Soğuk İçecekler / Milkshake Çeşitleri";
+
         case "Meyve Suları":
+          return categoryName === "Soğuk İçecekler / Meyve Suları";
+
         case "Gazlı İçecekler":
-          return false;
+          return categoryName === "Soğuk İçecekler / Gazlı İçecekler";
 
         default:
           return false;
@@ -138,6 +149,18 @@ function Menu() {
         );
 
         setProducts(availableProducts);
+        console.log(
+          "Veritabanındaki kategori adları:",
+          JSON.stringify(
+            [
+              ...new Set(
+                availableProducts.map((item) => item.product.category.name),
+              ),
+            ],
+            null,
+            2,
+          ),
+        );
       } catch (err) {
         setError(err instanceof Error ? err.message : "Menü yüklenemedi.");
       } finally {
@@ -237,7 +260,16 @@ function Menu() {
                       >
                         {favoriteIds.includes(item.id) ? "♥" : "♡"}
                       </button>
-                      ☕
+
+                      {getProductImage(item.product.name) ? (
+                        <img
+                          className="menu-product-image"
+                          src={getProductImage(item.product.name)}
+                          alt={item.product.name}
+                        />
+                      ) : (
+                        <span className="menu-product-placeholder">☕</span>
+                      )}
                     </div>
 
                     <div className="menu-product-info">
