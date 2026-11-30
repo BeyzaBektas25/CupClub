@@ -327,6 +327,11 @@ return (
         )}
       </section>
     </main>
+
+    <footer className="customer-footer">
+      <img src={cupclubLogo} alt="CupClub" />
+      <p>Kahvenin en tatlı hali ♡</p>
+    </footer>
   </div>
 );
 }
