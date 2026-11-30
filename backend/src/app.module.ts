@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+
 import { AuthModule } from './auth/auth.module';
 import { BranchesModule } from './branches/branches.module';
 import { CatalogModule } from './catalog/catalog.module';
@@ -9,6 +11,7 @@ import { OrdersModule } from './orders/orders.module';
 import { CampaignsModule } from './campaigns/campaigns.module';
 import { LoyaltyModule } from './loyalty/loyalty.module';
 import { ReportsModule } from './reports/reports.module';
+import { CartModule } from './cart/cart.module';
 
 @Module({
   imports: [
@@ -29,6 +32,7 @@ import { ReportsModule } from './reports/reports.module';
     CampaignsModule,
     LoyaltyModule,
     ReportsModule,
+    CartModule,
   ],
   controllers: [AppController],
   providers: [AppService],

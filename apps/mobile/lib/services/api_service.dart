@@ -13,15 +13,11 @@ class ApiService {
   final AuthService _authService = AuthService();
 
   Map<String, dynamic> _decodeResponse(http.Response response) {
-    if (response.body.isEmpty) {
-      return {};
-    }
+    if (response.body.isEmpty) return {};
 
     final decoded = jsonDecode(response.body);
 
-    if (decoded is Map<String, dynamic>) {
-      return decoded;
-    }
+    if (decoded is Map<String, dynamic>) return decoded;
 
     return {'data': decoded};
   }
@@ -151,12 +147,9 @@ class ApiService {
       throw _responseException(data, 'Kampanyalar alınamadı.');
     }
 
-    if (response.body.isEmpty) {
-      return [];
-    }
+    if (response.body.isEmpty) return [];
 
     final decoded = jsonDecode(response.body);
-
     final List<dynamic> campaigns;
 
     if (decoded is List) {
@@ -175,20 +168,15 @@ class ApiService {
       final aBranchId = _readNullableInt(a['branch_id'] ?? a['branchId']);
       final bBranchId = _readNullableInt(b['branch_id'] ?? b['branchId']);
 
-      final aIsBranchSpecific = aBranchId == branchId;
-      final bIsBranchSpecific = bBranchId == branchId;
+      final aSpecific = aBranchId == branchId;
+      final bSpecific = bBranchId == branchId;
 
-      if (aIsBranchSpecific != bIsBranchSpecific) {
-        return aIsBranchSpecific ? -1 : 1;
-      }
+      if (aSpecific != bSpecific) return aSpecific ? -1 : 1;
 
-      final aPriority = _readInt(a['priority']);
-      final bPriority = _readInt(b['priority']);
+      final priorityCompare = _readInt(a['priority'])
+          .compareTo(_readInt(b['priority']));
 
-      final priorityCompare = aPriority.compareTo(bPriority);
-      if (priorityCompare != 0) {
-        return priorityCompare;
-      }
+      if (priorityCompare != 0) return priorityCompare;
 
       return _readInt(a['id']).compareTo(_readInt(b['id']));
     });
@@ -202,12 +190,8 @@ class ApiService {
     return int.tryParse(value.toString());
   }
 
-  int _readInt(dynamic value) {
-    return _readNullableInt(value) ?? 0;
-  }
+  int _readInt(dynamic value) => _readNullableInt(value) ?? 0;
 
-  // Sepetteki ürünleri backend üzerinde değerlendirir.
-  // Otomatik kampanya ve kupon değerlendirmesi aynı endpoint üzerinden yapılır.
   Future<Map<String, dynamic>> evaluateCart({
     required double cartTotal,
     required int branchId,
@@ -241,8 +225,6 @@ class ApiService {
     throw _responseException(data, 'Kampanya değerlendirilemedi.');
   }
 
-  // Eski kullanımın korunması için mevcut kupon fonksiyonu bırakılmıştır.
-  // Sepet ekranında yeni evaluateCart fonksiyonu kullanılmalıdır.
   Future<Map<String, dynamic>> evaluateCoupon({
     required double cartTotal,
     required String couponCode,
@@ -271,7 +253,6 @@ class ApiService {
     final url = Uri.parse('${ApiConfig.baseUrl}/api/loyalty/$userId');
 
     final response = await http.get(url, headers: await _authHeaders());
-
     final data = _decodeResponse(response);
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
@@ -279,6 +260,99 @@ class ApiService {
     }
 
     throw _responseException(data, 'Sadakat bilgileri alınamadı.');
+  }
+
+  // Backend sepetini getirir. Puan bakiyesi de bu cevapta bulunur.
+  Future<Map<String, dynamic>> getCart() async {
+    final url = Uri.parse('${ApiConfig.baseUrl}/api/cart');
+
+    final response = await http.get(url, headers: await _authHeaders());
+    final data = _decodeResponse(response);
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return data;
+    }
+
+    throw _responseException(data, 'Sepet bilgileri alınamadı.');
+  }
+
+  Future<Map<String, dynamic>> addCartItem({
+    required int branchId,
+    required int productId,
+    int quantity = 1,
+    List<int> optionIds = const [],
+    bool isReward = false,
+  }) async {
+    final url = Uri.parse('${ApiConfig.baseUrl}/api/cart/items');
+
+    final response = await http.post(
+      url,
+      headers: await _authHeaders(),
+      body: jsonEncode({
+        'branchId': branchId,
+        'productId': productId,
+        'quantity': quantity,
+        'optionIds': optionIds,
+        'isReward': isReward,
+      }),
+    );
+
+    final data = _decodeResponse(response);
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return data;
+    }
+
+    throw _responseException(data, 'Ürün sepete eklenemedi.');
+  }
+
+  Future<Map<String, dynamic>> updateCartItem({
+    required int itemId,
+    required int quantity,
+  }) async {
+    final url = Uri.parse('${ApiConfig.baseUrl}/api/cart/items/$itemId');
+
+    final response = await http.patch(
+      url,
+      headers: await _authHeaders(),
+      body: jsonEncode({'quantity': quantity}),
+    );
+
+    final data = _decodeResponse(response);
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return data;
+    }
+
+    throw _responseException(data, 'Sepet miktarı güncellenemedi.');
+  }
+
+  Future<Map<String, dynamic>> removeCartItem(int itemId) async {
+    final url = Uri.parse('${ApiConfig.baseUrl}/api/cart/items/$itemId');
+
+    final response = await http.delete(url, headers: await _authHeaders());
+
+    final data = _decodeResponse(response);
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return data;
+    }
+
+    throw _responseException(data, 'Sepet ürünü silinemedi.');
+  }
+
+  Future<Map<String, dynamic>> clearBackendCart() async {
+    final url = Uri.parse('${ApiConfig.baseUrl}/api/cart');
+
+    final response = await http.delete(url, headers: await _authHeaders());
+
+    final data = _decodeResponse(response);
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return data;
+    }
+
+    throw _responseException(data, 'Sepet temizlenemedi.');
   }
 
   Future<Map<String, dynamic>> generateRewardQr(
@@ -310,9 +384,7 @@ class ApiService {
     final response = await http.get(url, headers: await _authHeaders());
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
-      if (response.body.isEmpty) {
-        return [];
-      }
+      if (response.body.isEmpty) return [];
 
       final decoded = jsonDecode(response.body);
 
@@ -330,7 +402,6 @@ class ApiService {
     }
 
     final data = _decodeResponse(response);
-
     throw _responseException(data, 'Sipariş geçmişi alınamadı.');
   }
 
@@ -338,7 +409,6 @@ class ApiService {
     final url = Uri.parse('${ApiConfig.baseUrl}/api/orders/$orderId/cancel');
 
     final response = await http.patch(url, headers: await _authHeaders());
-
     final data = _decodeResponse(response);
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
