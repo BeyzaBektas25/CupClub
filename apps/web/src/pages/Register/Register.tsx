@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { registerUser } from "../../services/auth";
+import cupclubLogo from "../../assets/cupclub_logo_yazisiz.jpeg";
+import "./Register.css";
 
 function Register() {
   const [firstName, setFirstName] = useState("");
@@ -43,76 +45,99 @@ function Register() {
   }
 
   return (
-    <form onSubmit={handleSubmit}>
-      <h1>Hesap Oluştur</h1>
+    <div className="register-page">
+      <div className="register-card">
+        <div className="register-logo">
+          <div className="register-brand">
+            <img src={cupclubLogo} alt="CupClub Logo" />
+            <h1>CupClub</h1>
+          </div>
+          <p>Kahvenin en tatlı hali ♡</p>
+        </div>
 
-      <div>
-        <label htmlFor="firstName">Ad</label>
-        <input
-          id="firstName"
-          type="text"
-          value={firstName}
-          onChange={(event) => setFirstName(event.target.value)}
-          required
-        />
+        <div className="register-title">
+          <h2>Aramıza Hoş Geldin!</h2>
+          <p>Hemen hesabını oluştur, lezzetli molana katıl.</p>
+        </div>
+
+        <form onSubmit={handleSubmit}>
+          <div className="register-form-group">
+            <label htmlFor="firstName">Ad</label>
+            <input
+              id="firstName"
+              type="text"
+              placeholder="Adın"
+              value={firstName}
+              onChange={(event) => setFirstName(event.target.value)}
+              required
+            />
+          </div>
+
+          <div className="register-form-group">
+            <label htmlFor="lastName">Soyad</label>
+            <input
+              id="lastName"
+              type="text"
+              placeholder="Soyadın"
+              value={lastName}
+              onChange={(event) => setLastName(event.target.value)}
+              required
+            />
+          </div>
+
+          <div className="register-form-group">
+            <label htmlFor="email">E-posta</label>
+            <input
+              id="email"
+              type="email"
+              placeholder="E-posta adresin"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
+            />
+          </div>
+
+          <div className="register-form-group">
+            <label htmlFor="password">Şifre</label>
+            <input
+              id="password"
+              type="password"
+              placeholder="En az 6 karakter"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              minLength={6}
+              required
+            />
+          </div>
+
+          <div className="register-form-group">
+            <label htmlFor="dateOfBirth">Doğum Tarihi</label>
+            <input
+              id="dateOfBirth"
+              type="date"
+              value={dateOfBirth}
+              onChange={(event) => setDateOfBirth(event.target.value)}
+              max={new Date().toISOString().split("T")[0]}
+              required
+            />
+          </div>
+
+          {error && <p className="register-message register-error">{error}</p>}
+
+          {success && (
+            <p className="register-message register-success">{success}</p>
+          )}
+
+          <button className="register-submit" type="submit" disabled={loading}>
+            {loading ? "Kayıt yapılıyor..." : "Kayıt Ol"}
+          </button>
+        </form>
+
+        <p className="register-login">
+          Zaten hesabın var mı? <Link to="/login">Giriş yap</Link>
+        </p>
       </div>
-
-      <div>
-        <label htmlFor="lastName">Soyad</label>
-        <input
-          id="lastName"
-          type="text"
-          value={lastName}
-          onChange={(event) => setLastName(event.target.value)}
-          required
-        />
-      </div>
-
-      <div>
-        <label htmlFor="email">E-posta</label>
-        <input
-          id="email"
-          type="email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          required
-        />
-      </div>
-
-      <div>
-        <label htmlFor="password">Şifre</label>
-        <input
-          id="password"
-          type="password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          minLength={6}
-          required
-        />
-      </div>
-
-      <div>
-        <label htmlFor="dateOfBirth">Doğum Tarihi</label>
-        <input
-          id="dateOfBirth"
-          type="date"
-          value={dateOfBirth}
-          onChange={(event) => setDateOfBirth(event.target.value)}
-          max={new Date().toISOString().split("T")[0]}
-          required
-        />
-      </div>
-
-      {error && <p>{error}</p>}
-      {success && <p>{success}</p>}
-
-      <button type="submit" disabled={loading}>
-        {loading ? "Kayıt yapılıyor..." : "Kayıt Ol"}
-      </button>
-      <p>
-        Zaten hesabın var mı? <Link to="/login">Giriş yap</Link>
-      </p>
-    </form>
+    </div>
   );
 }
 

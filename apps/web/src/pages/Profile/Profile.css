@@ -1,0 +1,275 @@
+.profile-page {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 0;
+  background: #FCF5E9;
+  color: #7A4A2F;
+  font-family: Arial, sans-serif;
+}
+
+.profile-container {
+  max-width: 850px;
+  margin: 35px auto;
+}
+
+.profile-greeting {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin-bottom: 30px;
+}
+
+.profile-avatar {
+  width: 105px;
+  height: 105px;
+  min-width: 105px;
+  border-radius: 50%;
+  background: #E9CCB4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 48px;
+  border: 4px solid white;
+  box-shadow: 0 4px 12px rgba(122, 74, 47, 0.08);
+}
+
+.profile-greeting h1 {
+  font-size: 26px;
+  margin: 0 0 8px;
+}
+
+.profile-greeting p {
+  margin: 0;
+  font-size: 15px;
+  color: #98745E;
+}
+
+.profile-section {
+  background: white;
+  border-radius: 18px;
+  padding: 25px 30px;
+  margin-bottom: 20px;
+  box-shadow: 0 5px 18px rgba(122, 74, 47, 0.06);
+}
+
+.profile-section-title {
+  font-size: 19px;
+  font-weight: 700;
+  margin: 0 0 22px;
+}
+
+.loyalty-card {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.loyalty-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px rgba(122, 74, 47, 0.12);
+}
+
+.loyalty-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.loyalty-description {
+  margin-top: 9px;
+  margin-left: 39px;
+  color: #98745E;
+  font-size: 13px;
+}
+
+.profile-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.profile-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 14px 8px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #7A4A2F;
+  font-family: inherit;
+  font-size: 15px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.profile-menu-row:hover {
+  background: #FCF5E9;
+}
+
+.profile-menu-icon {
+  width: 25px;
+  min-width: 25px;
+  font-size: 21px;
+  text-align: center;
+}
+
+.profile-menu-arrow {
+  margin-left: auto;
+  color: #B99A83;
+  font-size: 18px;
+}
+
+.profile-personal-details {
+  margin: 8px 0 5px 39px;
+  padding: 18px;
+  background: #FCF5E9;
+  border-radius: 12px;
+}
+
+.profile-field {
+  padding: 12px 0;
+  border-bottom: 1px solid #E9CCB4;
+}
+
+.profile-field:last-child {
+  border-bottom: none;
+}
+
+.profile-label {
+  display: block;
+  color: #98745E;
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+
+.profile-value {
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.birthdate-link {
+  display: block;
+  margin-top: 9px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #7A4A2F;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.birthdate-editor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 12px;
+}
+
+.birthdate-editor input {
+  padding: 9px;
+  border: 1px solid #E9CCB4;
+  border-radius: 8px;
+  color: #7A4A2F;
+  font: inherit;
+}
+
+.birthdate-save,
+.birthdate-cancel {
+  padding: 9px 13px;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.birthdate-save {
+  background: #7A4A2F;
+  color: white;
+}
+
+.birthdate-cancel {
+  background: #E9CCB4;
+  color: #7A4A2F;
+}
+
+.birthdate-message {
+  font-size: 13px;
+  margin-top: 10px;
+}
+
+.profile-logout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 16px;
+  border: 1px solid #DDB99C;
+  border-radius: 14px;
+  background: transparent;
+  color: #7A4A2F;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.profile-logout:hover {
+  background: #ECCAB9;
+}
+
+.profile-status {
+  text-align: center;
+  margin-top: 60px;
+}
+
+.profile-error {
+  color: #A33B2F;
+  text-align: center;
+  margin-top: 50px;
+}
+
+@media (max-width: 600px) {
+  .profile-page {
+    padding: 18px 16px;
+  }
+
+  .profile-container {
+    margin-top: 25px;
+  }
+
+  .profile-greeting {
+    gap: 15px;
+  }
+
+  .profile-avatar {
+    width: 80px;
+    height: 80px;
+    min-width: 80px;
+    font-size: 38px;
+  }
+
+  .profile-greeting h1 {
+    font-size: 21px;
+  }
+
+  .profile-section {
+    padding: 22px 20px;
+  }
+
+  .profile-personal-details {
+    margin-left: 0;
+  }
+}

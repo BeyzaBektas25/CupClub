@@ -1,39 +1,52 @@
+
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getCurrentUser } from "../../services/auth";
 import {
   getLoyaltyAccount,
-  generateRewardQR,
   type LoyaltyResponse,
-  type RewardQRResponse,
 } from "../../services/loyalty";
+import {
+  getBranchMenu,
+  type BranchProduct,
+} from "../../services/products";
+import { addToCart } from "../../services/cart";
+import CustomerNav from "../../components/CustomerNav";
+import "./Loyalty.css";
 
 const rewards = [
-  { name: "Türk Kahvesi", type: "TURKISH_COFFEE", points: 100 },
-  { name: "Filtre Kahve", type: "FILTER_COFFEE", points: 100 },
-  { name: "Espresso", type: "ESPRESSO", points: 100 },
-  { name: "Iced Americano", type: "ICED_AMERICANO", points: 150 },
-  { name: "Elmalı Kurabiye", type: "APPLE_COOKIE", points: 150 },
-  { name: "Brownie", type: "BROWNIE", points: 200 },
-  { name: "Vişneli Brownie", type: "CHERRY_BROWNIE", points: 200 },
-  { name: "Iced Latte", type: "ICED_LATTE", points: 200 },
-  { name: "Iced Mocha", type: "ICED_MOCHA", points: 200 },
+  { name: "Türk Kahvesi", points: 100 },
+  { name: "Filtre Kahve", points: 100 },
+  { name: "Espresso", points: 100 },
+  { name: "Iced Americano", points: 150 },
+  { name: "Elmalı Kurabiye", points: 150 },
+  { name: "Brownie", points: 200 },
+  { name: "Vişneli Brownie", points: 200 },
+  { name: "Iced Latte", points: 200 },
+  { name: "Iced Mocha", points: 200 },
 ];
 
 function Loyalty() {
   const [loyalty, setLoyalty] = useState<LoyaltyResponse | null>(null);
-  const [qr, setQr] = useState<RewardQRResponse | null>(null);
+  const [products, setProducts] = useState<BranchProduct[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedReward, setSelectedReward] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
   const token = sessionStorage.getItem("access_token");
 
   useEffect(() => {
-    async function loadLoyalty() {
+    async function loadPage() {
       if (!token) {
         setError("Sadakat hesabını görüntülemek için giriş yapmalısın.");
+        setLoading(false);
+        return;
+      }
+
+      const branchId = Number(sessionStorage.getItem("selectedBranchId"));
+
+      if (!branchId) {
+        setError("Önce bir şube seçmelisin.");
         setLoading(false);
         return;
       }
@@ -46,124 +59,206 @@ function Loyalty() {
           return;
         }
 
-        const data = await getLoyaltyAccount(profile.user.id, token);
-        setLoyalty(data);
+        const [loyaltyData, menuData] = await Promise.all([
+          getLoyaltyAccount(profile.user.id, token),
+          getBranchMenu(branchId),
+        ]);
+
+        setLoyalty(loyaltyData);
+        setProducts(
+          menuData.filter(
+            (item) => item.is_in_stock && item.product.is_active,
+          ),
+        );
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Hesap yüklenemedi.");
+        setError(err instanceof Error ? err.message : "Sayfa yüklenemedi.");
       } finally {
         setLoading(false);
       }
     }
 
-    loadLoyalty();
+    loadPage();
   }, [token]);
 
-  async function handleGenerateQR() {
-    if (!token || !selectedReward) return;
-
-    setError("");
-    setMessage("");
-    setQr(null);
-
-    try {
-      const profile = await getCurrentUser(token);
-
-      const result = await generateRewardQR(
-        profile.user.id,
-        selectedReward,
-        token,
-      );
-
-      setQr(result);
-      setMessage("Ödül QR kodun oluşturuldu. Personel doğruladığında puanların düşecek.");
-
-      const updated = await getLoyaltyAccount(profile.user.id, token);
-      setLoyalty(updated);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "QR oluşturulamadı.");
-    }
+  function findRewardProduct(rewardName: string) {
+    return products.find(
+      (item) =>
+        item.product.name.trim().toLocaleLowerCase("tr-TR") ===
+        rewardName.trim().toLocaleLowerCase("tr-TR"),
+    );
   }
 
-  if (loading) return <p>Sadakat hesabın yükleniyor...</p>;
+  function handleAddReward(rewardName: string, points: number) {
+    const branchId = Number(sessionStorage.getItem("selectedBranchId"));
+    const product = findRewardProduct(rewardName);
+
+    if (!product) {
+      setMessage(`${rewardName} bu şubenin menüsünde bulunamadı.`);
+      return;
+    }
+
+    if (!loyalty || loyalty.account.total_points < points) {
+      setMessage("Bu ödülü almak için yeterli puanın bulunmuyor.");
+      return;
+    }
+
+    addToCart({
+      branch_product_id: product.id,
+      branch_id: branchId,
+      product_id: product.product_id,
+      name: `${product.product.name} (Puan Ödülü)`,
+      price: 0,
+    });
+
+    setMessage(`${rewardName} ücretsiz olarak sepetine eklendi.`);
+  }
+
+  if (loading) {
+    return <p>Sadakat hesabın yükleniyor...</p>;
+  }
 
   if (error && !loyalty) {
     return (
-      <div>
+      <div className="loyalty-message">
         <p>{error}</p>
         <Link to="/login">Giriş sayfasına dön</Link>
       </div>
     );
   }
 
-  if (!loyalty) return <p>Sadakat hesabı bulunamadı.</p>;
+  if (!loyalty) {
+    return <p className="loyalty-message">Sadakat hesabı bulunamadı.</p>;
+  }
 
   return (
-    <div>
-      <h1>Sadakat Kulübü</h1>
+    <div className="loyalty-page">
+      <CustomerNav />
 
-      <section>
-        <h2>Puan ve Damgaların</h2>
-        <p>Toplam Puan: {loyalty.account.total_points}</p>
-        <p>Damgaların: {loyalty.account.current_stamps}</p>
-      </section>
+      <main className="loyalty-content">
+        <h1 className="loyalty-title">Sadakat Kulübüm</h1>
 
-      <section>
-        <h2>Ödülünü Seç</h2>
-        <p>Puanlarını kullanarak aşağıdaki ödüllerden birini alabilirsin.</p>
+        <section className="loyalty-summary">
+          <div className="loyalty-star">★</div>
+          <p>Toplam Puanım</p>
+          <strong>{loyalty.account.total_points}</strong>
 
-        {rewards.map((reward) => (
-          <label key={reward.type} style={{ display: "block", margin: "8px 0" }}>
-            <input
-              type="radio"
-              name="reward"
-              value={reward.type}
-              checked={selectedReward === reward.type}
-              onChange={() => setSelectedReward(reward.type)}
-              disabled={loyalty.account.total_points < reward.points}
-            />
-            {" "}{reward.name} — {reward.points} puan
-          </label>
-        ))}
-
-        <button
-          type="button"
-          onClick={handleGenerateQR}
-          disabled={!selectedReward}
-        >
-          Ödül QR Kodumu Oluştur
-        </button>
-      </section>
-
-      {message && <p>{message}</p>}
-      {error && <p>{error}</p>}
-
-      {qr && (
-        <section>
-          <h2>Ödül Kodun</h2>
-          <p>{qr.reward_type}</p>
-          <p>Geçerlilik süresi: 15 dakika</p>
-          <p>QR kod anahtarı: {qr.qr_code_token}</p>
-          <p>Personel doğruladığında {qr.points_cost} puan düşecek.</p>
+          <div className="loyalty-stamp">
+            <span>🎟</span>
+            <p>
+              Damga kartım: {loyalty.account.current_stamps}/10
+            </p>
+          </div>
         </section>
-      )}
 
-      <section>
-        <h2>Puan Hareketlerin</h2>
-        {loyalty.history.length === 0 ? (
-          <p>Henüz puan hareketin bulunmuyor.</p>
-        ) : (
-          loyalty.history.map((item) => (
-            <div key={item.id}>
-              <p>
-                {item.transaction_type} — {item.points_changed} puan,
-                {" "}{item.stamps_changed} damga
-              </p>
-            </div>
-          ))
+        <section className="loyalty-rewards-section">
+          <h2>Puanlarımla Ödüllerim</h2>
+          <p className="loyalty-description">
+            Puanlarını kullanarak istediğin ödülü sepetine ekle.
+          </p>
+
+          <div className="loyalty-reward-list">
+            {rewards.map((reward) => {
+              const product = findRewardProduct(reward.name);
+              const canAfford =
+                loyalty.account.total_points >= reward.points;
+
+              return (
+                <article
+                  className="loyalty-reward-card"
+                  key={reward.name}
+                >
+                  <div className="loyalty-reward-image">
+                    {product?.product.image_url ? (
+                      <img
+                        src={product.product.image_url}
+                        alt={reward.name}
+                      />
+                    ) : (
+                      <span>☕</span>
+                    )}
+                  </div>
+
+                  <div className="loyalty-reward-info">
+                    <h3>{reward.name}</h3>
+
+                    <div className="loyalty-reward-points">
+                      <span>★</span>
+                      <strong>{reward.points} puan</strong>
+                    </div>
+
+                    {product?.product.allergens && (
+                      <p className="loyalty-allergen">
+                        ⚠ Alerjen Uyarısı: {product.product.allergens}
+                      </p>
+                    )}
+
+                    {product && (
+                      <p className="loyalty-reward-price">
+                        <s>{Number(product.price).toFixed(2)} TL</s>
+                        <strong>0,00 TL</strong>
+                      </p>
+                    )}
+
+                    {!product && (
+                      <p className="loyalty-unavailable">
+                        Bu şubede bulunmuyor
+                      </p>
+                    )}
+                  </div>
+
+                  <button
+                    className="loyalty-add-button"
+                    type="button"
+                    disabled={!canAfford || !product}
+                    onClick={() =>
+                      handleAddReward(reward.name, reward.points)
+                    }
+                  >
+                    Sepete ekle
+                  </button>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="loyalty-qr-section">
+          <h2>▦ QR Kod ile Ödülünü Al</h2>
+          <p>
+            10 damganı tamamla, Türk kahvesi ödülünü kazan ve QR kodunu
+            şubedeki görevliye göster.
+          </p>
+
+          <div className="loyalty-qr-box">
+            <label htmlFor="stamp-reward">Almak istediğin ödül</label>
+
+            <select id="stamp-reward" disabled>
+              <option>Türk Kahvesi - 10 Damga</option>
+            </select>
+
+            <p>
+              Mevcut Damgan: {loyalty.account.current_stamps}/10
+            </p>
+
+            <button
+              type="button"
+              disabled={loyalty.account.current_stamps < 10}
+              onClick={() =>
+                setMessage(
+                  "Damga ödülü QR işlemini sonraki adımda bağlayacağız.",
+                )
+              }
+            >
+              ▦ QR Kod Oluştur
+            </button>
+          </div>
+        </section>
+
+        {message && (
+          <p className="loyalty-feedback">{message}</p>
         )}
-      </section>
 
-      <Link to="/customer">Ana sayfaya dön</Link>
+      </main>
     </div>
   );
 }

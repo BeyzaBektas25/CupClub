@@ -1,0 +1,323 @@
+
+.loyalty-page {
+  min-height: 100vh;
+  background: #FCF5E9;
+  color: #7A4A2F;
+}
+
+.loyalty-content {
+  width: min(100% - 40px, 1000px);
+  margin: 0 auto;
+  padding: 35px 0 60px;
+}
+
+.loyalty-title {
+  text-align: center;
+  font-size: 34px;
+  color: #7A4A2F;
+  margin: 15px 0 30px;
+}
+
+.loyalty-summary {
+  background: #7A4A2F;
+  color: white;
+  border-radius: 24px;
+  padding: 30px 25px 18px;
+  text-align: center;
+  max-width: 650px;
+  margin: 0 auto 45px;
+  box-shadow: 0 8px 22px rgba(80, 45, 25, 0.12);
+}
+
+.loyalty-star {
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  background: white;
+  color: #7A4A2F;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 35px;
+  margin: 0 auto 12px;
+}
+
+.loyalty-summary > p {
+  margin: 5px 0;
+  font-size: 17px;
+}
+
+.loyalty-summary > strong {
+  display: block;
+  font-size: 42px;
+  margin-bottom: 22px;
+}
+
+.loyalty-stamp {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 15px;
+  padding: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.loyalty-stamp span {
+  font-size: 25px;
+}
+
+.loyalty-stamp p {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.loyalty-rewards-section {
+  margin-bottom: 45px;
+}
+
+.loyalty-rewards-section h2,
+.loyalty-qr-section h2 {
+  font-size: 25px;
+  margin: 0 0 8px;
+  color: #7A4A2F;
+}
+
+.loyalty-description {
+  color: #8A7668;
+  margin: 0 0 22px;
+  font-size: 15px;
+}
+
+.loyalty-reward-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.loyalty-reward-card {
+  background: white;
+  border-radius: 17px;
+  padding: 15px;
+  display: grid;
+  grid-template-columns: 105px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  box-shadow: 0 3px 12px rgba(80, 45, 25, 0.06);
+}
+
+.loyalty-reward-image {
+  width: 105px;
+  height: 100px;
+  border-radius: 13px;
+  background: #F5E8D8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.loyalty-reward-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.loyalty-reward-image span {
+  font-size: 38px;
+}
+
+.loyalty-reward-info h3 {
+  color: #59351F;
+  font-size: 18px;
+  margin: 0 0 9px;
+}
+
+.loyalty-reward-points {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #9A603D;
+  margin-bottom: 7px;
+}
+
+.loyalty-reward-points span {
+  background: #D59E6C;
+  color: white;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+}
+
+.loyalty-reward-points strong {
+  font-size: 14px;
+}
+
+.loyalty-allergen {
+  color: #B34436;
+  font-size: 12px;
+  margin: 5px 0;
+}
+
+.loyalty-reward-price {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 7px 0 0;
+  font-size: 13px;
+}
+
+.loyalty-reward-price s {
+  color: #999;
+}
+
+.loyalty-reward-price strong {
+  color: #54834B;
+  font-size: 15px;
+}
+
+.loyalty-unavailable {
+  color: #B34436;
+  font-size: 12px;
+  margin: 5px 0 0;
+}
+
+.loyalty-add-button {
+  background: #7A4A2F;
+  color: white;
+  border: none;
+  border-radius: 25px;
+  padding: 11px 17px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.2s ease;
+}
+
+.loyalty-add-button:hover:not(:disabled) {
+  background: #59351F;
+}
+
+.loyalty-add-button:disabled {
+  background: #C8B8AA;
+  cursor: not-allowed;
+}
+
+.loyalty-qr-section {
+  background: white;
+  border-radius: 20px;
+  padding: 25px;
+  box-shadow: 0 3px 12px rgba(80, 45, 25, 0.06);
+}
+
+.loyalty-qr-section > p {
+  color: #8A7668;
+  font-size: 14px;
+  margin: 8px 0 20px;
+}
+
+.loyalty-qr-box {
+  background: #FCF5E9;
+  border-radius: 15px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.loyalty-qr-box label {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.loyalty-qr-box select {
+  width: 100%;
+  max-width: 450px;
+  padding: 13px;
+  border: 1px solid #E3CDB8;
+  border-radius: 10px;
+  background: white;
+  color: #7A4A2F;
+  font-size: 14px;
+}
+
+.loyalty-qr-box > p {
+  margin: 3px 0;
+  color: #8A7668;
+  font-size: 14px;
+}
+
+.loyalty-qr-box button {
+  background: #7A4A2F;
+  color: white;
+  border: none;
+  border-radius: 25px;
+  padding: 13px 22px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.loyalty-qr-box button:disabled {
+  background: #C8B8AA;
+  cursor: not-allowed;
+}
+
+.loyalty-feedback,
+.loyalty-message {
+  text-align: center;
+  color: #7A4A2F;
+  margin: 20px 0;
+}
+
+
+.loyalty-back-link:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 650px) {
+  .loyalty-content {
+    width: min(100% - 24px, 1000px);
+    padding-top: 20px;
+  }
+
+  .loyalty-title {
+    font-size: 27px;
+  }
+
+  .loyalty-reward-card {
+    grid-template-columns: 75px minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .loyalty-reward-image {
+    width: 75px;
+    height: 80px;
+  }
+
+  .loyalty-reward-info h3 {
+    font-size: 15px;
+  }
+
+  .loyalty-add-button {
+    grid-column: 2;
+    justify-self: start;
+    padding: 9px 15px;
+  }
+
+  .loyalty-qr-section {
+    padding: 18px;
+  }
+
+  .loyalty-qr-section h2 {
+    font-size: 21px;
+  }
+}
