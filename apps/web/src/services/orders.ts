@@ -109,3 +109,9 @@ export function createOrder(
     },
   });
 }
+// Giriş yapan müşterinin kendi siparişlerini getirir.
+export function getMyOrders(token: string) {
+  return apiRequest<Order[]>('/orders/my', {
+    token,
+  });
+}

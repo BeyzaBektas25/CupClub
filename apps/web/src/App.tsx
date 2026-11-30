@@ -10,10 +10,18 @@ import Cart from "./pages/Cart/Cart";
 import Loyalty from "./pages/Loyalty/Loyalty";
 import RewardValidation from "./pages/RewardValidation/RewardValidation";
 import Profile from "./pages/Profile/Profile";
+import Orders from "./pages/Orders/Orders";
+import Support from "./pages/Support/Support";
+import About from "./pages/About/About";
+import Favorites from "./pages/Favorites/Favorites";
 
 function App() {
   return (
     <Routes>
+      <Route path="/favorites" element={<Favorites />} />
+      <Route path="/support" element={<Support />} />
+      <Route path="/about" element={<About />} />
+      <Route path="/orders" element={<Orders />} />
       <Route path="/profile" element={<Profile />} />
       <Route path="/branch/rewards" element={<RewardValidation />} />
       <Route path="/loyalty" element={<Loyalty />} />

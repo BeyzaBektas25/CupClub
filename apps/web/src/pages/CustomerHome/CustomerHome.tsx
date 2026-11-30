@@ -183,21 +183,12 @@ function CustomerHome() {
           )}
         </section>
 
-        <section className="loyalty-banner">
-          <div>
-            <span className="section-label">CUPCLUB AYRICALIĞI</span>
-            <h2>Her kahvede biraz daha ödüle yakınsın!</h2>
-            <p>Puanlarını biriktir, favori ödüllerini kazan.</p>
-          </div>
-          <Link to="/loyalty" className="primary-button">
-            Sadakat Kulübüne Git
-          </Link>
-        </section>
+
       </main>
 
       <footer className="customer-footer">
         <img src={cupclubLogo} alt="CupClub" />
-        <p>Her fincanda biraz mutluluk. ♡</p>
+        <p>Kahvenin en tatlı hali ♡</p>
       </footer>
     </div>
   );
