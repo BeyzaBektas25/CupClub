@@ -6,10 +6,7 @@ import { BranchesController } from './branches.controller';
 import { AuthModule } from '../auth/auth.module';
 
 @Module({
-  imports: [
-  TypeOrmModule.forFeature([Branch]),
-  AuthModule,
-  ],
+  imports: [TypeOrmModule.forFeature([Branch]), AuthModule],
   controllers: [BranchesController],
   providers: [BranchesService],
 })
