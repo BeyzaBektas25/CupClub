@@ -1,14 +1,17 @@
 import { Link } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getCampaigns, type Campaign } from "../../services/campaigns";
 import { getBranchMenu, type BranchProduct } from "../../services/products";
 import "./CustomerHome.css";
 import cupclubLogo from "../../assets/cupclub.logo.jpeg";
+import CustomerNav from "../../components/CustomerNav";
 
 function CustomerHome() {
   const selectedBranchName = sessionStorage.getItem("selectedBranchName");
+
   const [products, setProducts] = useState<BranchProduct[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const campaignSliderRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     async function fetchCampaigns() {
@@ -20,7 +23,7 @@ function CustomerHome() {
           (campaign) =>
             campaign.is_active &&
             new Date(campaign.start_date) <= now &&
-            new Date(campaign.end_date) >= now
+            new Date(campaign.end_date) >= now,
         );
 
         setCampaigns(activeCampaigns);
@@ -41,7 +44,7 @@ function CustomerHome() {
         const data = await getBranchMenu(Number(branchId));
 
         const availableProducts = data.filter(
-          (item) => item.is_in_stock && item.product.is_active
+          (item) => item.is_in_stock && item.product.is_active,
         );
 
         setProducts(availableProducts);
@@ -55,27 +58,19 @@ function CustomerHome() {
 
   return (
     <div className="customer-home">
-      <header className="customer-header">
-        <Link to="/customer" className="brand">
-          <img src={cupclubLogo} alt="CupClub Logo" />
-        </Link>
-
-        <nav className="customer-nav">
-          <Link to="/menu">Menü</Link>
-          <Link to="/loyalty">Sadakat Kulübüm</Link>
-          <Link to="/branches">Şubeler</Link>
-          <Link to="/cart" className="nav-cart">Sepetim</Link>
-        </nav>
-      </header>
-
+      <CustomerNav />
       <main>
         <section className="welcome-section">
           <div className="welcome-content">
             <span className="eyebrow">CUPCLUB'A HOŞ GELDİN</span>
-            <h1>Kahve molanın<br />en güzel hali.</h1>
+            <h1>
+              Kahve molanın
+              <br />
+              en güzel hali.
+            </h1>
             <p>
-              Sevdiğin lezzetleri keşfet, favori kahveni seç
-              ve CupClub ayrıcalıklarının tadını çıkar.
+              Sevdiğin lezzetleri keşfet, favori kahveni seç ve CupClub
+              ayrıcalıklarının tadını çıkar.
             </p>
             <Link to="/menu" className="primary-button">
               Menüyü Keşfet
@@ -115,18 +110,46 @@ function CustomerHome() {
           {campaigns.length === 0 ? (
             <p>Şu anda aktif kampanya bulunmuyor.</p>
           ) : (
-            <div className="campaign-grid">
-              {campaigns.map((campaign) => (
-                <article className="campaign-card" key={campaign.id}>
-                  <span className="campaign-icon">✦</span>
-                  <h3>{campaign.title}</h3>
-                  <p>{campaign.description}</p>
-                  <span className="campaign-date">
-                    Son gün:{" "}
-                    {new Date(campaign.end_date).toLocaleDateString("tr-TR")}
-                  </span>
-                </article>
-              ))}
+            <div className="campaign-carousel">
+              <button
+                className="campaign-arrow"
+                onClick={() =>
+                  campaignSliderRef.current?.scrollBy({
+                    left: -320,
+                    behavior: "smooth",
+                  })
+                }
+                aria-label="Önceki kampanyalar"
+              >
+                ‹
+              </button>
+
+              <div className="campaign-slider" ref={campaignSliderRef}>
+                {campaigns.map((campaign) => (
+                  <article className="campaign-card" key={campaign.id}>
+                    <span className="campaign-icon">✦</span>
+                    <h3>{campaign.title}</h3>
+                    <p>{campaign.description}</p>
+                    <span className="campaign-date">
+                      Son gün:{" "}
+                      {new Date(campaign.end_date).toLocaleDateString("tr-TR")}
+                    </span>
+                  </article>
+                ))}
+              </div>
+
+              <button
+                className="campaign-arrow"
+                onClick={() =>
+                  campaignSliderRef.current?.scrollBy({
+                    left: 320,
+                    behavior: "smooth",
+                  })
+                }
+                aria-label="Sonraki kampanyalar"
+              >
+                ›
+              </button>
             </div>
           )}
         </section>
@@ -152,9 +175,7 @@ function CustomerHome() {
                   <div className="product-info">
                     <h3>{item.product.name}</h3>
                     <p>{item.product.description}</p>
-                    <strong>
-                      {Number(item.price).toFixed(2)} TL
-                    </strong>
+                    <strong>{Number(item.price).toFixed(2)} TL</strong>
                   </div>
                 </article>
               ))}

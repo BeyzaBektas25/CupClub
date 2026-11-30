@@ -9,10 +9,12 @@ import Menu from "./pages/Menu/Menu";
 import Cart from "./pages/Cart/Cart";
 import Loyalty from "./pages/Loyalty/Loyalty";
 import RewardValidation from "./pages/RewardValidation/RewardValidation";
+import Profile from "./pages/Profile/Profile";
 
 function App() {
   return (
     <Routes>
+      <Route path="/profile" element={<Profile />} />
       <Route path="/branch/rewards" element={<RewardValidation />} />
       <Route path="/loyalty" element={<Loyalty />} />
       <Route path="/cart" element={<Cart />} />

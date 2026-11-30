@@ -41,12 +41,14 @@ export function loginUser(data: LoginData) {
     body: data,
   });
 }
+
 export type ProfileResponse = {
   user: {
     id: number;
     first_name: string;
     last_name: string;
     email: string;
+    date_of_birth: string | null;
   };
   roles: string[];
   branchId: number | null;
@@ -56,4 +58,23 @@ export function getCurrentUser(token: string) {
   return apiRequest<ProfileResponse>('/auth/me', {
     token,
   });
+}
+
+export type UpdateDateOfBirthResponse = {
+  message: string;
+  date_of_birth: string;
+};
+
+export function updateDateOfBirth(
+  token: string,
+  date_of_birth: string,
+) {
+  return apiRequest<UpdateDateOfBirthResponse>(
+    '/auth/date-of-birth',
+    {
+      method: 'PATCH',
+      token,
+      body: { date_of_birth },
+    },
+  );
 }

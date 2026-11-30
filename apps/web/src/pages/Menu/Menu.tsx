@@ -1,11 +1,49 @@
 import { useEffect, useState } from "react";
-import { getBranchMenu, type BranchProduct } from "../../services/products";
 import { useNavigate } from "react-router-dom";
+import { getBranchMenu, type BranchProduct } from "../../services/products";
 import { addToCart } from "../../services/cart";
 import { getCurrentUser } from "../../services/auth";
+import CustomerNav from "../../components/CustomerNav";
+import "./Menu.css";
 
 function Menu() {
   const navigate = useNavigate();
+
+  const [products, setProducts] = useState<BranchProduct[]>([]);
+  const [searchText, setSearchText] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("Tümü");
+  const [favoriteIds, setFavoriteIds] = useState<number[]>(() => {
+    const savedFavorites = localStorage.getItem("cupclub_favorites");
+    return savedFavorites ? JSON.parse(savedFavorites) : [];
+  });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const firstCategoryRow = [
+    "Favoriler",
+    "Sıcak İçecekler",
+    "Soğuk İçecekler",
+    "Tatlılar",
+    "Atıştırmalıklar",
+  ];
+
+  const secondCategoryRow = [
+    "Tümü",
+    "Soğuk Kahveler",
+    "Soğuk Çaylar",
+    "Milkshake Çeşitleri",
+    "Meyve Suları",
+    "Gazlı İçecekler",
+  ];
+
+  function toggleFavorite(productId: number) {
+    setFavoriteIds((previous) =>
+      previous.includes(productId)
+        ? previous.filter((id) => id !== productId)
+        : [...previous, productId],
+    );
+  }
+
   async function handleAddToCart(item: BranchProduct) {
     const token = sessionStorage.getItem("access_token");
 
@@ -37,22 +75,50 @@ function Menu() {
       alert(err instanceof Error ? err.message : "Ürün sepete eklenemedi.");
     }
   }
-  const [products, setProducts] = useState<BranchProduct[]>([]);
-  const [selectedCategory, setSelectedCategory] = useState("Tümü");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
 
-  const categories = [
-    "Tümü",
-    ...new Set(products.map((item) => item.product.category.name)),
-  ];
+  useEffect(() => {
+    localStorage.setItem("cupclub_favorites", JSON.stringify(favoriteIds));
+  }, [favoriteIds]);
 
-  const filteredProducts =
-    selectedCategory === "Tümü"
-      ? products
-      : products.filter(
-          (item) => item.product.category.name === selectedCategory,
-        );
+  const filteredProducts = products.filter((item) => {
+    const categoryName = item.product.category.name;
+
+    const matchesCategory = (() => {
+      switch (selectedCategory) {
+        case "Tümü":
+          return true;
+
+        case "Favoriler":
+          return favoriteIds.includes(item.id);
+
+        case "Sıcak İçecekler":
+          return categoryName === "Sıcak Kahveler";
+
+        case "Soğuk İçecekler":
+          return categoryName === "Soğuk İçecekler";
+
+        case "Tatlılar":
+          return categoryName === "Tatlılar";
+
+        case "Atıştırmalıklar":
+        case "Soğuk Kahveler":
+        case "Soğuk Çaylar":
+        case "Milkshake Çeşitleri":
+        case "Meyve Suları":
+        case "Gazlı İçecekler":
+          return false;
+
+        default:
+          return false;
+      }
+    })();
+
+    const matchesSearch = item.product.name
+      .toLocaleLowerCase("tr-TR")
+      .includes(searchText.trim().toLocaleLowerCase("tr-TR"));
+
+    return matchesCategory && matchesSearch;
+  });
 
   useEffect(() => {
     async function fetchMenu() {
@@ -82,39 +148,128 @@ function Menu() {
     fetchMenu();
   }, []);
 
-  if (loading) {
-    return <p>Menü yükleniyor...</p>;
-  }
-
-  if (error) {
-    return <p>{error}</p>;
-  }
-
   return (
-    <div>
-      <h1>CupClub</h1>
-      <h2>Menümüz</h2>
+    <div className="menu-page">
+      <div className="menu-hero">
+        <CustomerNav />
 
-      <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-        {categories.map((category) => (
-          <button key={category} onClick={() => setSelectedCategory(category)}>
-            {category}
-          </button>
-        ))}
+        <div className="menu-heading">
+          <span className="menu-label">CUPCLUB LEZZETLERİ</span>
+          <h1>Menümüz</h1>
+          <p>Sevdiğin lezzeti keşfet, kahve molanı güzelleştir.</p>
+        </div>
+
+        <div className="menu-search">
+          <span>⌕</span>
+          <input
+            type="text"
+            placeholder="Ne aramıştınız?"
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+          />
+        </div>
+
+        <svg
+          className="menu-wave"
+          viewBox="0 0 1440 120"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M0,45 C240,120 480,0 720,48 C960,100 1200,15 1440,55 L1440,120 L0,120 Z"
+            fill="#FCF5E9"
+          />
+        </svg>
       </div>
 
-      {products.length === 0 ? (
-        <p>Bu şubede görüntülenebilecek ürün bulunmuyor.</p>
-      ) : (
-        filteredProducts.map((item) => (
-          <div key={item.id}>
-            <h3>{item.product.name}</h3>
-            <p>{item.product.description}</p>
-            <p>{Number(item.price).toFixed(2)} TL</p>
-            <button onClick={() => handleAddToCart(item)}>Sepete Ekle</button>
-          </div>
-        ))
-      )}
+      <main className="menu-content">
+        {loading ? (
+          <p className="menu-message">Menümüz hazırlanıyor...</p>
+        ) : error ? (
+          <p className="menu-message">{error}</p>
+        ) : (
+          <>
+            <div className="menu-categories">
+              <div className="menu-category-row">
+                {firstCategoryRow.map((category) => (
+                  <button
+                    key={category}
+                    className={selectedCategory === category ? "selected" : ""}
+                    onClick={() => setSelectedCategory(category)}
+                  >
+                    {category}
+                  </button>
+                ))}
+              </div>
+
+              <div className="menu-category-row">
+                {secondCategoryRow.map((category) => (
+                  <button
+                    key={category}
+                    className={selectedCategory === category ? "selected" : ""}
+                    onClick={() => setSelectedCategory(category)}
+                  >
+                    {category}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {products.length === 0 ? (
+              <p className="menu-message">
+                Bu şubede görüntülenebilecek ürün bulunmuyor.
+              </p>
+            ) : filteredProducts.length === 0 ? (
+              <p className="menu-message">
+                Bu kategoride henüz ürün bulunmuyor.
+              </p>
+            ) : (
+              <div className="menu-product-grid">
+                {filteredProducts.map((item) => (
+                  <article className="menu-product-card" key={item.id}>
+                    <div className="menu-product-icon">
+                      <button
+                        className={`menu-favorite-button ${
+                          favoriteIds.includes(item.id) ? "is-favorite" : ""
+                        }`}
+                        onClick={() => toggleFavorite(item.id)}
+                        aria-label="Favorilere ekle veya çıkar"
+                      >
+                        {favoriteIds.includes(item.id) ? "♥" : "♡"}
+                      </button>
+                      ☕
+                    </div>
+
+                    <div className="menu-product-info">
+                      <h2>{item.product.name}</h2>
+
+                      <div className="menu-allergen-section">
+                        <div className="menu-allergen-heading">
+                          <span className="menu-allergen-icon">⚠</span>
+                          <strong>Alerjen uyarısı</strong>
+                        </div>
+
+                        <p>
+                          {item.product.allergens ||
+                            "Alerjen bilgisi bulunmuyor."}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="menu-product-bottom">
+                      <strong>{Number(item.price).toFixed(2)} TL</strong>
+
+                      <button onClick={() => handleAddToCart(item)}>
+                        Sepete Ekle
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </main>
     </div>
   );
 }

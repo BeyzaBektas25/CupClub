@@ -136,6 +136,81 @@ export class AuthService {
     };
   }
 
+  // Müşterinin doğum tarihini günceller
+  async updateDateOfBirth(token: string, date_of_birth: string) {
+    if (!date_of_birth) {
+      throw new BadRequestException('Doğum tarihi zorunludur.');
+    }
+
+    const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+
+    if (!datePattern.test(date_of_birth)) {
+      throw new BadRequestException(
+        'Doğum tarihi YYYY-MM-DD formatında olmalıdır.',
+      );
+    }
+
+    const [year, month, day] = date_of_birth.split('-').map(Number);
+    const birthDate = new Date(Date.UTC(year, month - 1, day));
+
+    if (
+      birthDate.getUTCFullYear() !== year ||
+      birthDate.getUTCMonth() !== month - 1 ||
+      birthDate.getUTCDate() !== day
+    ) {
+      throw new BadRequestException('Geçerli bir doğum tarihi giriniz.');
+    }
+
+    const today = new Date();
+    const todayUTC = Date.UTC(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate(),
+    );
+
+    if (birthDate.getTime() > todayUTC) {
+      throw new BadRequestException('Doğum tarihi gelecekte olamaz.');
+    }
+
+    let payload: { sub: number };
+
+    try {
+      payload = await this.jwtService.verifyAsync<{ sub: number }>(token);
+    } catch {
+      throw new UnauthorizedException('Oturum geçersiz veya süresi dolmuş.');
+    }
+
+    const user = await this.userRepo.findOne({
+      where: { id: payload.sub },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('Kullanıcı bulunamadı.');
+    }
+
+    const customerRole = await this.userRepo.query(
+      `SELECT r.role_name
+     FROM "UserRoles" ur
+     INNER JOIN "Roles" r ON r.id = ur.role_id
+     WHERE ur.user_id = $1 AND r.role_name = 'CUSTOMER'`,
+      [user.id],
+    );
+
+    if (customerRole.length === 0) {
+      throw new UnauthorizedException(
+        'Bu işlem yalnızca müşteri hesapları içindir.',
+      );
+    }
+
+    user.date_of_birth = date_of_birth;
+    await this.userRepo.save(user);
+
+    return {
+      message: 'Doğum tarihi başarıyla güncellendi.',
+      date_of_birth: user.date_of_birth,
+    };
+  }
+
   // Yönetici şifresini doğrular
   async verifyPassword(userId: number, password: string) {
     const user = await this.userRepo.findOne({
@@ -189,6 +264,7 @@ export class AuthService {
           first_name: user.first_name,
           last_name: user.last_name,
           email: user.email,
+          date_of_birth: user.date_of_birth ?? null,
         },
         roles: userRoles.map((item: { role: string }) => item.role),
         branchId:
