@@ -281,8 +281,8 @@
 }
 
 .popular-card {
-  flex: 0 0 calc(25% - 15px);
-  min-width: 190px;
+  flex: 0 0 260px;
+  min-width: 260px;
   overflow: hidden;
   border-radius: 20px;
   background: white;
@@ -507,4 +507,37 @@
     gap: 12px;
     font-size: 13px;
   }
+}
+/* Popüler ürün kartları */
+.popular-card.menu-product-card {
+  min-height: 0;
+  height: 100%;
+  padding: 16px;
+}
+
+.popular-card .menu-product-icon {
+  height: 180px;
+  margin-bottom: 12px;
+}
+
+.popular-card .menu-product-info h2 {
+  font-size: 17px;
+  min-height: 42px;
+}
+
+.popular-card .menu-allergen-section {
+  text-align: left;
+}
+
+.popular-card .menu-allergen-section p {
+  margin-bottom: 12px;
+}
+
+.popular-card .menu-product-bottom {
+  padding-top: 12px;
+}
+
+.popular-card .menu-product-bottom button {
+  padding: 9px 12px;
+  font-size: 12px;
 }
