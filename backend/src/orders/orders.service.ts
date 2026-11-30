@@ -2,6 +2,7 @@ import {
   Injectable,
   BadRequestException,
   NotFoundException,
+  ForbiddenException,
 } from '@nestjs/common';
 
 import { DataSource, EntityManager } from 'typeorm';
@@ -22,6 +23,7 @@ import { CampaignsService } from '../campaigns/campaigns.service';
 import { LoyaltyAccount, LoyaltyTransaction } from '../loyalty/loyalty.entity';
 
 import { OrdersGateway } from './orders.gateway';
+import { OrderStateMachine } from './order-state.machine';
 
 interface OrderItemInput {
   productId: number;
@@ -635,7 +637,11 @@ export class OrdersService {
   // ŞUBE SİPARİŞ DURUMU GÜNCELLEME
   // --------------------------------------------------
 
-  async updateStatus(orderId: number, status: string) {
+  async updateStatus(
+    orderId: number,
+    status: string,
+    user: { roles: string[]; branchId: number | null },
+  ) {
     const allowedStatuses = [
       'Pending',
       'Accepted',
@@ -665,11 +671,29 @@ export class OrdersService {
         throw new NotFoundException('Sipariş bulunamadı.');
       }
 
+      // Yetki: personel yalnızca KENDİ şubesinin siparişini değiştirebilir.
+      // (İstekteki branchId'ye değil, siparişin gerçek şubesine bakılır.)
+      const isCentralAdmin = user.roles.includes('CENTRAL_ADMIN');
+      const isBranchStaff = user.roles.includes('BRANCH_STAFF');
+      if (
+        !isCentralAdmin &&
+        (!isBranchStaff ||
+          !user.branchId ||
+          Number(user.branchId) !== Number(order.branch_id))
+      ) {
+        throw new ForbiddenException(
+          'Bu sipariş üzerinde işlem yapma yetkiniz bulunmuyor.',
+        );
+      }
+
       if (order.status === 'Cancelled' || order.status === 'Delivered') {
         throw new BadRequestException(
           'Tamamlanmış veya iptal edilmiş siparişin durumu değiştirilemez.',
         );
       }
+
+      // State Pattern: yalnızca izin verilen durum geçişleri yapılabilir.
+      OrderStateMachine.validateTransition(order.status, status);
 
       const previousStatus = order.status;
 

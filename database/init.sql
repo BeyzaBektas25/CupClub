@@ -415,3 +415,8 @@ INSERT INTO "Users" ("first_name", "last_name", "email", "password_hash") VALUES
 -- Ahmet Barista'ya Şube Personeli rolü (role_id: 2) ve Kadıköy şubesi (branch_id: 1) yetkisi verelim
 INSERT INTO "UserRoles" ("user_id", "role_id", "branch_id") VALUES
 ((SELECT id FROM "Users" WHERE email = 'kadikoy.personel@cupclub.com'), 2, 1);
+-- Sonradan eklenen sütunlar (kod bunları kullanıyor)
+ALTER TABLE "Orders"    ADD COLUMN IF NOT EXISTS campaign_id int REFERENCES "Campaigns"("id");
+ALTER TABLE "Campaigns" ADD COLUMN IF NOT EXISTS branch_id int;
+ALTER TABLE "RewardQRs" ADD COLUMN IF NOT EXISTS points_cost int DEFAULT 0;
+ALTER TABLE "Users"     ADD COLUMN IF NOT EXISTS date_of_birth DATE;

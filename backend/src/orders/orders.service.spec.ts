@@ -2,7 +2,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { OrdersService } from './orders.service';
 import { Order } from './order.entity';
 import { OrderItem } from './order-item.entity';
@@ -11,10 +11,12 @@ import { BranchProduct } from '../catalog/branch-product.entity';
 import { ProductOptionGroup } from '../catalog/product-option-group.entity';
 import { BranchOptionPrice } from '../catalog/branch-option-price.entity';
 import { OrdersGateway } from './orders.gateway';
-import { LoyaltyService } from '../loyalty/loyalty.service';
+import { CampaignsService } from '../campaigns/campaigns.service';
 
 describe('OrdersService', () => {
   let service: OrdersService;
+  const staffOfBranch1 = { roles: ['BRANCH_STAFF'], branchId: 1 };
+  const staffOfBranch2 = { roles: ['BRANCH_STAFF'], branchId: 2 };
 
   const mockOrderRepo = {
     create: jest.fn(),
@@ -39,9 +41,8 @@ describe('OrdersService', () => {
     notifyOrderStatusChanged: jest.fn(),
   };
 
-  const mockLoyaltyService = {
-    earnFromOrder: jest.fn(),
-    reverseOrder: jest.fn(),
+  const mockCampaignsService = {
+    evaluateCart: jest.fn(),
   };
 
   const mockDataSource = {
@@ -97,7 +98,7 @@ describe('OrdersService', () => {
           useValue: mockBranchOptionPriceRepo,
         },
         { provide: OrdersGateway, useValue: mockOrdersGateway },
-        { provide: LoyaltyService, useValue: mockLoyaltyService },
+        { provide: CampaignsService, useValue: mockCampaignsService },
       ],
     }).compile();
 
@@ -136,7 +137,7 @@ describe('OrdersService', () => {
     mockOrderRepo.findOne.mockResolvedValue(null);
 
     await expect(
-      service.updateStatus(100, 'Accepted'),
+      service.updateStatus(100, 'Accepted', staffOfBranch1),
     ).rejects.toThrow();
   });
 
@@ -153,7 +154,7 @@ describe('OrdersService', () => {
       status: 'Accepted',
     });
 
-    const result = await service.updateStatus(100, 'Accepted');
+    const result = await service.updateStatus(100, 'Accepted', staffOfBranch1);
 
     expect(result.status).toBe('Accepted');
 
@@ -162,11 +163,9 @@ describe('OrdersService', () => {
       1,
       'Accepted',
     );
-
-    expect(mockLoyaltyService.earnFromOrder).not.toHaveBeenCalled();
   });
 
-  it('siparis Completed oldugunda kullaniciya sadakat puani eklemeli', async () => {
+  it('siparis Delivered oldugunda kullaniciya sadakat puani eklemeli', async () => {
     const order = {
       id: 101,
       user_id: 3,
@@ -179,27 +178,47 @@ describe('OrdersService', () => {
 
     mockOrderRepo.save.mockResolvedValue({
       ...order,
-      status: 'Completed',
+      status: 'Delivered',
     });
 
-    mockLoyaltyService.earnFromOrder.mockResolvedValue({
-      message: 'Puan ve damga eklendi',
-    });
+    const earnSpy = jest
+      .spyOn(service as any, 'earnLoyaltyForOrder')
+      .mockResolvedValue(undefined);
 
-    const result = await service.updateStatus(101, 'Completed');
+    const result = await service.updateStatus(101, 'Delivered', staffOfBranch1);
 
-    expect(result.status).toBe('Completed');
+    expect(result.status).toBe('Delivered');
 
-    expect(mockLoyaltyService.earnFromOrder).toHaveBeenCalledWith(
-      3,
-      101,
-      168,
-    );
+    expect(earnSpy).toHaveBeenCalledTimes(1);
 
     expect(mockOrdersGateway.notifyOrderStatusChanged).toHaveBeenCalledWith(
       101,
       1,
-      'Completed',
+      'Delivered',
     );
+  });
+
+  it('baska subenin personeli siparis durumunu degistirememeli (403)', async () => {
+    mockOrderRepo.findOne.mockResolvedValue({
+      id: 102,
+      branch_id: 1,
+      status: 'Pending',
+    });
+
+    await expect(
+      service.updateStatus(102, 'Accepted', staffOfBranch2),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('gecersiz durum gecisinde hata vermeli (Pending -> Delivered)', async () => {
+    mockOrderRepo.findOne.mockResolvedValue({
+      id: 103,
+      branch_id: 1,
+      status: 'Pending',
+    });
+
+    await expect(
+      service.updateStatus(103, 'Delivered', staffOfBranch1),
+    ).rejects.toThrow(BadRequestException);
   });
 });
