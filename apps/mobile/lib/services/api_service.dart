@@ -140,7 +140,6 @@ class ApiService {
     }
   }
 
-  // Seçili şubede geçerli olan şube kampanyalarını ve genel kampanyaları getirir.
   Future<List<Map<String, dynamic>>> getActiveCampaigns(int branchId) async {
     final url = Uri.parse('${ApiConfig.baseUrl}/api/campaigns')
         .replace(queryParameters: {'branchId': branchId.toString()});
@@ -172,7 +171,6 @@ class ApiService {
         .map((item) => Map<String, dynamic>.from(item))
         .toList();
 
-    // Şubeye özel kampanyalar genel kampanyalardan önce gösterilir.
     result.sort((a, b) {
       final aBranchId = _readNullableInt(a['branch_id'] ?? a['branchId']);
       final bBranchId = _readNullableInt(b['branch_id'] ?? b['branchId']);
@@ -208,7 +206,43 @@ class ApiService {
     return _readNullableInt(value) ?? 0;
   }
 
-  // Kupon kodunu backend üzerinde değerlendirir.
+  // Sepetteki ürünleri backend üzerinde değerlendirir.
+  // Otomatik kampanya ve kupon değerlendirmesi aynı endpoint üzerinden yapılır.
+  Future<Map<String, dynamic>> evaluateCart({
+    required double cartTotal,
+    required int branchId,
+    required List<Map<String, dynamic>> items,
+    String? couponCode,
+  }) async {
+    final url = Uri.parse('${ApiConfig.baseUrl}/api/campaigns/evaluate');
+
+    final body = <String, dynamic>{
+      'cartTotal': cartTotal,
+      'branchId': branchId,
+      'items': items,
+    };
+
+    if (couponCode != null && couponCode.trim().isNotEmpty) {
+      body['couponCode'] = couponCode.trim().toUpperCase();
+    }
+
+    final response = await http.post(
+      url,
+      headers: await _authHeaders(),
+      body: jsonEncode(body),
+    );
+
+    final data = _decodeResponse(response);
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return data;
+    }
+
+    throw _responseException(data, 'Kampanya değerlendirilemedi.');
+  }
+
+  // Eski kullanımın korunması için mevcut kupon fonksiyonu bırakılmıştır.
+  // Sepet ekranında yeni evaluateCart fonksiyonu kullanılmalıdır.
   Future<Map<String, dynamic>> evaluateCoupon({
     required double cartTotal,
     required String couponCode,
@@ -233,7 +267,6 @@ class ApiService {
     throw _responseException(data, 'Kupon değerlendirilemedi.');
   }
 
-  // Kullanıcının sadakat hesabını getirir.
   Future<Map<String, dynamic>> getLoyaltyAccount(int userId) async {
     final url = Uri.parse('${ApiConfig.baseUrl}/api/loyalty/$userId');
 
@@ -248,7 +281,6 @@ class ApiService {
     throw _responseException(data, 'Sadakat bilgileri alınamadı.');
   }
 
-  // Kullanıcı için seçilen ödül türüne göre QR kodu oluşturur.
   Future<Map<String, dynamic>> generateRewardQr(
     int userId,
     String rewardType,
@@ -272,7 +304,6 @@ class ApiService {
     throw _responseException(data, 'Ödül QR kodu oluşturulamadı.');
   }
 
-  // Giriş yapmış müşterinin sipariş geçmişini getirir.
   Future<List<Map<String, dynamic>>> getMyOrders() async {
     final url = Uri.parse('${ApiConfig.baseUrl}/api/orders/my');
 
@@ -303,7 +334,6 @@ class ApiService {
     throw _responseException(data, 'Sipariş geçmişi alınamadı.');
   }
 
-  // Müşterinin kendi siparişini iptal eder.
   Future<Map<String, dynamic>> cancelOrder(int orderId) async {
     final url = Uri.parse('${ApiConfig.baseUrl}/api/orders/$orderId/cancel');
 
@@ -318,7 +348,6 @@ class ApiService {
     throw _responseException(data, 'Sipariş iptal edilemedi.');
   }
 
-  // Siparişi oluşturur. Kupon kodu gönderilmesi isteğe bağlıdır.
   Future<Map<String, dynamic>> createOrder({
     required int userId,
     required int branchId,
