@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getCurrentUser } from "../../services/auth";
@@ -6,6 +7,19 @@ import {
   updateOrderStatus,
   type Order,
 } from "../../services/orders";
+import "./BranchOrders.css";
+
+function getStatusLabel(status: string) {
+  const labels: Record<string, string> = {
+    Pending: "Bekliyor",
+    Accepted: "Kabul Edildi",
+    Preparing: "Hazırlanıyor",
+    Ready: "Hazır",
+    Delivered: "Teslim Edildi",
+  };
+
+  return labels[status] ?? status;
+}
 
 function BranchOrders() {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -85,92 +99,154 @@ function BranchOrders() {
   }, []);
 
   if (loading) {
-    return <p>Siparişler yükleniyor...</p>;
+    return (
+      <div className="branch-orders-page">
+        <p className="branch-orders-loading">Siparişler yükleniyor...</p>
+      </div>
+    );
   }
 
   return (
-    <div>
-      <h1>Şube Siparişleri</h1>
+    <div className="branch-orders-page">
+      <div className="branch-orders-container">
+        <header className="branch-orders-header">
+          <div>
+            <h1>Şube Siparişleri</h1>
+            <p>Şubenize gelen siparişleri buradan yönetebilirsiniz.</p>
+          </div>
 
-      <div>
-        <Link to="/branch/rewards">Müşteri Ödül QR Kodunu Doğrula</Link>
-      </div>
+          <div className="branch-info">
+            <span>Şube No</span>
+            <strong>{branchId}</strong>
+          </div>
+        </header>
 
-      <p>Şube No: {branchId}</p>
-
-      {error && <p>Hata: {error}</p>}
-
-      {orders.length === 0 ? (
-        <p>Henüz bu şubeye gelen sipariş bulunmuyor.</p>
-      ) : (
-        <div>
-          {orders.map((order) => (
-            <div key={order.id}>
-              <h2>Sipariş: {order.order_number}</h2>
-
-              <p>Durum: {order.status}</p>
-
-              {order.status === "Pending" && (
-                <button
-                  onClick={() => handleStatusUpdate(order.id, "Accepted")}
-                  disabled={updatingOrderId === order.id}
-                >
-                  {updatingOrderId === order.id
-                    ? "Güncelleniyor..."
-                    : "Kabul Et"}
-                </button>
-              )}
-
-              {order.status === "Accepted" && (
-                <button
-                  onClick={() => handleStatusUpdate(order.id, "Preparing")}
-                  disabled={updatingOrderId === order.id}
-                >
-                  {updatingOrderId === order.id
-                    ? "Güncelleniyor..."
-                    : "Hazırlamaya Başla"}
-                </button>
-              )}
-
-              {order.status === "Preparing" && (
-                <button
-                  onClick={() => handleStatusUpdate(order.id, "Ready")}
-                  disabled={updatingOrderId === order.id}
-                >
-                  {updatingOrderId === order.id ? "Güncelleniyor..." : "Hazır"}
-                </button>
-              )}
-
-              {order.status === "Ready" && (
-                <button
-                  onClick={() => handleStatusUpdate(order.id, "Delivered")}
-                  disabled={updatingOrderId === order.id}
-                >
-                  {updatingOrderId === order.id
-                    ? "Güncelleniyor..."
-                    : "Teslim Edildi"}
-                </button>
-              )}
-
-              <p>
-                Toplam:{" "}
-                {Number(order.final_amount ?? order.total_amount).toFixed(2)} TL
-              </p>
-
-              <p>Tarih: {new Date(order.created_at).toLocaleString("tr-TR")}</p>
-
-              <h3>Ürünler</h3>
-
-              {order.items.map((item) => (
-                <p key={item.id}>
-                  {item.product?.name ?? "Ürün bilgisi yok"} - {item.quantity}{" "}
-                  adet - {Number(item.unit_price).toFixed(2)} TL
-                </p>
-              ))}
-            </div>
-          ))}
+        <div className="branch-orders-actions">
+          <Link to="/branch/rewards" className="branch-rewards-link">
+            Müşteri Ödül QR Kodunu Doğrula
+          </Link>
         </div>
-      )}
+
+        {error && <p className="branch-orders-error">Hata: {error}</p>}
+
+        {orders.length === 0 ? (
+          <div className="branch-orders-empty">
+            <span>☕</span>
+            <h2>Henüz sipariş yok</h2>
+            <p>Bu şubeye henüz gelen bir sipariş bulunmuyor.</p>
+          </div>
+        ) : (
+          <div className="branch-orders-list">
+            {orders.map((order) => (
+              <article className="branch-order-card" key={order.id}>
+                <div className="branch-order-header">
+                  <div>
+                    <span className="branch-order-label">Sipariş</span>
+                    <h2>{order.order_number}</h2>
+                  </div>
+
+                  <span
+                    className={`order-status status-${order.status.toLowerCase()}`}
+                  >
+                    {getStatusLabel(order.status)}
+                  </span>
+                </div>
+
+                <div className="branch-order-details">
+                  <div>
+                    <span>Toplam Tutar</span>
+                    <strong>
+                      {Number(
+                        order.final_amount ?? order.total_amount,
+                      ).toFixed(2)}{" "}
+                      TL
+                    </strong>
+                  </div>
+
+                  <div>
+                    <span>Sipariş Tarihi</span>
+                    <strong>
+                      {new Date(order.created_at).toLocaleString("tr-TR")}
+                    </strong>
+                  </div>
+                </div>
+
+                <div className="branch-order-products">
+                  <h3>Sipariş Ürünleri</h3>
+
+                  {order.items.map((item) => (
+                    <div className="branch-order-product" key={item.id}>
+                      <span>
+                        {item.product?.name ?? "Ürün bilgisi yok"}
+                      </span>
+                      <span>{item.quantity} adet</span>
+                      <strong>
+                        {Number(item.unit_price).toFixed(2)} TL
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="branch-order-footer">
+                  {order.status === "Pending" && (
+                    <button
+                      className="order-action-button"
+                      onClick={() =>
+                        handleStatusUpdate(order.id, "Accepted")
+                      }
+                      disabled={updatingOrderId === order.id}
+                    >
+                      {updatingOrderId === order.id
+                        ? "Güncelleniyor..."
+                        : "Kabul Et"}
+                    </button>
+                  )}
+
+                  {order.status === "Accepted" && (
+                    <button
+                      className="order-action-button"
+                      onClick={() =>
+                        handleStatusUpdate(order.id, "Preparing")
+                      }
+                      disabled={updatingOrderId === order.id}
+                    >
+                      {updatingOrderId === order.id
+                        ? "Güncelleniyor..."
+                        : "Hazırlamaya Başla"}
+                    </button>
+                  )}
+
+                  {order.status === "Preparing" && (
+                    <button
+                      className="order-action-button"
+                      onClick={() => handleStatusUpdate(order.id, "Ready")}
+                      disabled={updatingOrderId === order.id}
+                    >
+                      {updatingOrderId === order.id
+                        ? "Güncelleniyor..."
+                        : "Hazır"}
+                    </button>
+                  )}
+
+                  {order.status === "Ready" && (
+                    <button
+                      className="order-action-button"
+                      onClick={() =>
+                        handleStatusUpdate(order.id, "Delivered")
+                      }
+                      disabled={updatingOrderId === order.id}
+                    >
+                      {updatingOrderId === order.id
+                        ? "Güncelleniyor..."
+                        : "Teslim Edildi"}
+                    </button>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { getBranchMenu, type BranchProduct } from "../../services/products";
 import "./CustomerHome.css";
 import cupclubLogo from "../../assets/cupclub.logo.jpeg";
 import CustomerNav from "../../components/CustomerNav";
+import { getProductImage } from "../../utils/productImages";
 
 function CustomerHome() {
   const selectedBranchName = sessionStorage.getItem("selectedBranchName");
@@ -12,6 +13,25 @@ function CustomerHome() {
   const [products, setProducts] = useState<BranchProduct[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const campaignSliderRef = useRef<HTMLDivElement>(null);
+  const popularSliderRef = useRef<HTMLDivElement>(null);
+  const popularProductNames = [
+    "Brownie",
+    "Strawberry Matcha Latte",
+    "Pumpkin Spice Latte",
+    "Çilekli Muzlu Waffle",
+    "San Sebastian Cheesecake",
+    "Çilekli Milkshake",
+  ];
+
+  const popularProducts = popularProductNames
+    .map((name) =>
+      products.find(
+        (item) =>
+          item.product.name.toLocaleLowerCase("tr-TR") ===
+          name.toLocaleLowerCase("tr-TR"),
+      ),
+    )
+    .filter((item): item is BranchProduct => item !== undefined);
 
   useEffect(() => {
     async function fetchCampaigns() {
@@ -64,9 +84,9 @@ function CustomerHome() {
           <div className="welcome-content">
             <span className="eyebrow">CUPCLUB'A HOŞ GELDİN</span>
             <h1>
-              Kahve molanın
+              Kahvenin
               <br />
-              en güzel hali.
+              en tatlı hali ♡
             </h1>
             <p>
               Sevdiğin lezzetleri keşfet, favori kahveni seç ve CupClub
@@ -78,14 +98,13 @@ function CustomerHome() {
           </div>
 
           <div className="welcome-decoration">
-            <span>☕</span>
-            <p>Bir fincan mutluluk</p>
+            <img src={cupclubLogo} alt="CupClub" />
           </div>
         </section>
 
         <section className="branch-section">
           <div>
-            <span className="section-label">SENİN ŞUBEN</span>
+            <span className="section-label">MEVCUT ŞUBEN</span>
             <h2>{selectedBranchName || "Henüz şube seçilmedi"}</h2>
             <p>
               {selectedBranchName
@@ -160,30 +179,65 @@ function CustomerHome() {
               <span className="section-label">CUPCLUB LEZZETLERİ</span>
               <h2>Popüler Ürünler</h2>
             </div>
+
             <Link to="/menu" className="text-link">
               Tüm menüyü gör →
             </Link>
           </div>
 
-          {products.length === 0 ? (
+          {popularProducts.length === 0 ? (
             <p>Şu anda bu şubede görüntülenebilecek ürün bulunmuyor.</p>
           ) : (
-            <div className="product-grid">
-              {products.slice(0, 4).map((item) => (
-                <article className="product-card" key={item.id}>
-                  <div className="product-placeholder">☕</div>
-                  <div className="product-info">
+            <div className="popular-carousel">
+              <button
+                className="popular-arrow"
+                onClick={() =>
+                  popularSliderRef.current?.scrollBy({
+                    left: -280,
+                    behavior: "smooth",
+                  })
+                }
+                aria-label="Önceki ürünler"
+              >
+                ‹
+              </button>
+
+              <div className="popular-slider" ref={popularSliderRef}>
+                {popularProducts.map((item) => (
+                  <article className="popular-card" key={item.id}>
+                    <div className="popular-image">
+                      {getProductImage(item.product.name) ? (
+                        <img
+                          src={getProductImage(item.product.name)}
+                          alt={item.product.name}
+                        />
+                      ) : (
+                        <span>☕</span>
+                      )}
+                    </div>
+
                     <h3>{item.product.name}</h3>
-                    <p>{item.product.description}</p>
+
                     <strong>{Number(item.price).toFixed(2)} TL</strong>
-                  </div>
-                </article>
-              ))}
+                  </article>
+                ))}
+              </div>
+
+              <button
+                className="popular-arrow"
+                onClick={() =>
+                  popularSliderRef.current?.scrollBy({
+                    left: 280,
+                    behavior: "smooth",
+                  })
+                }
+                aria-label="Sonraki ürünler"
+              >
+                ›
+              </button>
             </div>
           )}
         </section>
-
-
       </main>
 
       <footer className="customer-footer">

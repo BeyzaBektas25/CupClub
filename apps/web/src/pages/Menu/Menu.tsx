@@ -143,24 +143,40 @@ function Menu() {
 
       try {
         const data = await getBranchMenu(Number(branchId));
+        console.log(
+  "Stokta ve fiyatı olan aktif ürün sayısı:",
+  data.filter(
+    (item) =>
+      item.is_in_stock &&
+      item.price !== null &&
+      item.product.is_active,
+  ).length,
+);
 
+console.log(
+  "Stokta ama fiyatı olmayan ürün sayısı:",
+  data.filter(
+    (item) =>
+      item.is_in_stock &&
+      item.price === null &&
+      item.product.is_active,
+  ).length,
+);
+console.log("Seçilen şube ID:", branchId);
+
+console.table(
+  data.map((item) => ({
+    ürün: item.product.name,
+    kategori: item.product.category.name,
+    fiyat: item.price,
+    stok: item.is_in_stock,
+  })),
+);
         const availableProducts = data.filter(
           (item) => item.is_in_stock && item.product.is_active,
         );
 
         setProducts(availableProducts);
-        console.log(
-          "Veritabanındaki kategori adları:",
-          JSON.stringify(
-            [
-              ...new Set(
-                availableProducts.map((item) => item.product.category.name),
-              ),
-            ],
-            null,
-            2,
-          ),
-        );
       } catch (err) {
         setError(err instanceof Error ? err.message : "Menü yüklenemedi.");
       } finally {
