@@ -183,7 +183,12 @@ export class OrdersController {
   updateStatus(
     @Param('orderId', ParseIntPipe) orderId: number,
     @Body() body: { branchId: number; status: string },
+    @Req() request: any,
   ) {
-    return this.ordersService.updateStatus(orderId, body.status);
+    return this.ordersService.updateStatus(
+      orderId,
+      body.status,
+      request.user,
+    );
   }
 }
