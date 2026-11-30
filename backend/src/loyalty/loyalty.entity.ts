@@ -1,3 +1,4 @@
+
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -36,7 +37,7 @@ export class LoyaltyTransaction {
   order_id: number | null;
 
   @Column({ length: 30 })
-  transaction_type: string; // 'EARN' | 'REDEEM' | 'REVERSAL'
+  transaction_type: string;
 
   @Column({ default: 0 })
   points_changed: number;
@@ -57,10 +58,7 @@ export class RewardQR {
   user_id: number;
 
   @Column({ length: 50 })
-  reward_type: string; // Örn: 'FREE_COFFEE'
-
-  @Column({ type: 'int', default: 0 })
-  points_cost: number;
+  reward_type: string;
 
   @Column({ length: 100, unique: true })
   qr_code_token: string;
@@ -68,8 +66,8 @@ export class RewardQR {
   @Column({ default: false })
   is_used: boolean;
 
-  @Column({ type: 'timestamp' })
-  expires_at: Date;
+  @Column({ type: 'timestamp', nullable: true })
+  expires_at: Date | null;
 
   @CreateDateColumn()
   created_at: Date;

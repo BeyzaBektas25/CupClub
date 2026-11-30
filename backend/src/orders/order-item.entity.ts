@@ -1,3 +1,4 @@
+
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -35,6 +36,12 @@ export class OrderItem {
 
   @Column({ type: 'decimal', precision: 10, scale: 2 })
   unit_price: number;
+
+  @Column({ type: 'boolean', default: false })
+  is_reward: boolean;
+
+  @Column({ type: 'integer', default: 0 })
+  points_cost: number;
 
   @OneToMany(
     () => OrderItemOption,
