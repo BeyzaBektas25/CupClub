@@ -1,3 +1,4 @@
+
 import { apiRequest } from './api';
 
 export type OrderItem = {
@@ -27,11 +28,28 @@ export type Order = {
   items: OrderItem[];
 };
 
+export type CouponValidationResult = {
+  appliedCampaign: {
+    id: number;
+    title: string;
+    campaign_type: string;
+  } | null;
+  campaignId: number | null;
+  strategyUsed: string;
+  priority: number;
+  canCombine: boolean;
+  discountAmount: number;
+  cartTotal: number;
+  finalAmount: number;
+  isCoupon: boolean;
+};
+
 export function getBranchOrders(branchId: number, token: string) {
   return apiRequest<Order[]>(`/branches/${branchId}/orders`, {
     token,
   });
 }
+
 export function updateOrderStatus(
   orderId: number,
   branchId: number,
@@ -47,8 +65,11 @@ export function updateOrderStatus(
     },
   });
 }
-export function createOrder(
+
+// Kupon kodunu sipariş oluşturmadan doğrular.
+export function validateCoupon(
   branchId: number,
+  couponCode: string,
   items: {
     productId: number;
     quantity: number;
@@ -56,12 +77,35 @@ export function createOrder(
   }[],
   token: string
 ) {
+  return apiRequest<CouponValidationResult>('/orders/validate-coupon', {
+    method: 'POST',
+    token,
+    body: {
+      branchId,
+      couponCode,
+      items,
+    },
+  });
+}
+
+// Sipariş oluşturur. Kupon kodu isteğe bağlıdır.
+export function createOrder(
+  branchId: number,
+  items: {
+    productId: number;
+    quantity: number;
+    optionIds?: number[];
+  }[],
+  token: string,
+  couponCode?: string
+) {
   return apiRequest<Order>('/orders', {
     method: 'POST',
     token,
     body: {
       branchId,
       items,
+      couponCode,
     },
   });
 }

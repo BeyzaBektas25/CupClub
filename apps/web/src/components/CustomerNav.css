@@ -1,0 +1,58 @@
+
+.customer-header {
+  min-height: 105px;
+  padding: 12px 7%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #FCF5E9;
+  border-bottom: 1px solid #E9CCB4;
+}
+
+.customer-header .brand img {
+  width: 105px;
+  height: 85px;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+
+.customer-nav {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.customer-nav a {
+  padding: 12px 20px;
+  color: #7A4A2F;
+  font-weight: 600;
+  border-radius: 25px;
+  transition: 0.2s;
+}
+
+.customer-nav a:hover {
+  background: #E9CCB4;
+}
+
+.customer-nav a.active {
+  background: #7A4A2F;
+  color: white;
+}
+
+@media (max-width: 800px) {
+  .customer-header {
+    flex-direction: column;
+    gap: 15px;
+  }
+
+  .customer-nav {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .customer-nav a {
+    padding: 10px 14px;
+    font-size: 13px;
+  }
+}

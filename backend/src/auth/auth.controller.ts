@@ -1,9 +1,9 @@
-
 import {
   Controller,
   Post,
   Body,
   Get,
+  Patch,
   Headers,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -35,22 +35,10 @@ export class AuthController {
         'date_of_birth',
       ],
       properties: {
-        first_name: {
-          type: 'string',
-          example: 'Beyza',
-        },
-        last_name: {
-          type: 'string',
-          example: 'Yılmaz',
-        },
-        email: {
-          type: 'string',
-          example: 'beyza@cupclub.com',
-        },
-        password: {
-          type: 'string',
-          example: '123456',
-        },
+        first_name: { type: 'string', example: 'Beyza' },
+        last_name: { type: 'string', example: 'Yılmaz' },
+        email: { type: 'string', example: 'beyza@cupclub.com' },
+        password: { type: 'string', example: '123456' },
         date_of_birth: {
           type: 'string',
           format: 'date',
@@ -89,14 +77,45 @@ export class AuthController {
 
   @Get('me')
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Giriş yapan kullanıcının oturumunu doğrular' })
+  @ApiOperation({ summary: 'Giriş yapan kullanıcının bilgilerini getirir' })
   getProfile(@Headers('authorization') authorization?: string) {
     if (!authorization || !authorization.startsWith('Bearer ')) {
       throw new UnauthorizedException('Token gönderilmedi.');
     }
 
     const token = authorization.substring(7);
-
     return this.authService.validateToken(token);
+  }
+
+  @Patch('date-of-birth')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Müşterinin doğum tarihini günceller' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['date_of_birth'],
+      properties: {
+        date_of_birth: {
+          type: 'string',
+          format: 'date',
+          example: '2000-05-15',
+        },
+      },
+    },
+  })
+  updateDateOfBirth(
+    @Headers('authorization') authorization: string | undefined,
+    @Body() body: { date_of_birth: string },
+  ) {
+    if (!authorization || !authorization.startsWith('Bearer ')) {
+      throw new UnauthorizedException('Token gönderilmedi.');
+    }
+
+    const token = authorization.substring(7);
+
+    return this.authService.updateDateOfBirth(
+      token,
+      body.date_of_birth,
+    );
   }
 }

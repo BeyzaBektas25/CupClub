@@ -46,13 +46,6 @@
   color: #D59E6C;
 }
 
-.customer-nav .nav-cart {
-  padding: 12px 22px;
-  background: #7A4A2F;
-  color: white;
-  border-radius: 25px;
-}
-
 .customer-home main {
   max-width: 1250px;
   margin: auto;
@@ -189,17 +182,57 @@
   font-size: 30px;
 }
 
-.campaign-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.campaign-carousel {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.campaign-slider {
+  display: flex;
   gap: 20px;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  flex: 1;
+  padding: 10px 2px;
+}
+
+.campaign-slider::-webkit-scrollbar {
+  display: none;
 }
 
 .campaign-card {
+  flex: 0 0 calc(50% - 10px);
+  min-width: 280px;
   padding: 28px;
   border-radius: 20px;
   background: #E9CCB4;
   border: 1px solid #DDB99C;
+}
+
+.campaign-arrow {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  border: none;
+  border-radius: 50%;
+  background: #7A4A2F;
+  color: white;
+  font-size: 28px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.campaign-arrow:hover {
+  background: #D59E6C;
+}
+
+@media (max-width: 600px) {
+  .campaign-card {
+    flex-basis: 100%;
+  }
 }
 
 .campaign-icon {

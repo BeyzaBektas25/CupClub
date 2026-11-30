@@ -1,4 +1,3 @@
-
 import {
   Injectable,
   BadRequestException,
@@ -16,17 +15,11 @@ import { BranchProduct } from '../catalog/branch-product.entity';
 import { ProductOptionGroup } from '../catalog/product-option-group.entity';
 import { BranchOptionPrice } from '../catalog/branch-option-price.entity';
 
-import {
-  Campaign,
-  Coupon,
-} from '../campaigns/campaign.entity';
+import { Campaign, Coupon } from '../campaigns/campaign.entity';
 
 import { CampaignsService } from '../campaigns/campaigns.service';
 
-import {
-  LoyaltyAccount,
-  LoyaltyTransaction,
-} from '../loyalty/loyalty.entity';
+import { LoyaltyAccount, LoyaltyTransaction } from '../loyalty/loyalty.entity';
 
 import { OrdersGateway } from './orders.gateway';
 
@@ -55,6 +48,36 @@ export class OrdersService {
   // SİPARİŞ OLUŞTURMA
   // --------------------------------------------------
 
+  async validateCoupon(data: CreateOrderInput) {
+    if (!data.couponCode?.trim()) {
+      throw new BadRequestException('Lütfen bir kupon kodu giriniz.');
+    }
+
+    if (
+      !Number.isInteger(data.userId) ||
+      data.userId <= 0 ||
+      !Number.isInteger(data.branchId) ||
+      data.branchId <= 0
+    ) {
+      throw new BadRequestException('Geçersiz kullanıcı veya şube bilgisi.');
+    }
+
+    if (!Array.isArray(data.items) || data.items.length === 0) {
+      throw new BadRequestException('Sepetiniz boş olamaz.');
+    }
+
+    return this.campaignsService.evaluateCart(
+      0,
+      data.couponCode,
+      undefined,
+      data.userId,
+      {
+        branchId: data.branchId,
+        items: data.items,
+      },
+    );
+  }
+
   async createOrder(data: CreateOrderInput) {
     if (
       !Number.isInteger(data.userId) ||
@@ -62,40 +85,27 @@ export class OrdersService {
       !Number.isInteger(data.branchId) ||
       data.branchId <= 0
     ) {
-      throw new BadRequestException(
-        'Geçersiz kullanıcı veya şube bilgisi.',
-      );
+      throw new BadRequestException('Geçersiz kullanıcı veya şube bilgisi.');
     }
 
-    if (
-      !Array.isArray(data.items) ||
-      data.items.length === 0
-    ) {
-      throw new BadRequestException(
-        'Sipariş sepeti boş olamaz.',
-      );
+    if (!Array.isArray(data.items) || data.items.length === 0) {
+      throw new BadRequestException('Sipariş sepeti boş olamaz.');
     }
 
     return this.dataSource.transaction(async (manager) => {
       const orderRepo = manager.getRepository(Order);
 
-      const orderItemOptionRepo =
-        manager.getRepository(OrderItemOption);
+      const orderItemOptionRepo = manager.getRepository(OrderItemOption);
 
-      const branchProductRepo =
-        manager.getRepository(BranchProduct);
+      const branchProductRepo = manager.getRepository(BranchProduct);
 
-      const optionGroupRepo =
-        manager.getRepository(ProductOptionGroup);
+      const optionGroupRepo = manager.getRepository(ProductOptionGroup);
 
-      const branchOptionPriceRepo =
-        manager.getRepository(BranchOptionPrice);
+      const branchOptionPriceRepo = manager.getRepository(BranchOptionPrice);
 
-      const couponRepo =
-        manager.getRepository(Coupon);
+      const couponRepo = manager.getRepository(Coupon);
 
-      const couponRedemptionRepo =
-        manager.getRepository(CouponRedemption);
+      const couponRedemptionRepo = manager.getRepository(CouponRedemption);
 
       let totalAmount = 0;
 
@@ -117,40 +127,27 @@ export class OrdersService {
           !Number.isInteger(item.quantity) ||
           item.quantity <= 0
         ) {
-          throw new BadRequestException(
-            'Geçersiz ürün veya adet bilgisi.',
-          );
+          throw new BadRequestException('Geçersiz ürün veya adet bilgisi.');
         }
 
-        const selectedOptionIds =
-          item.optionIds ?? [];
+        const selectedOptionIds = item.optionIds ?? [];
 
         if (
           !Array.isArray(selectedOptionIds) ||
-          selectedOptionIds.some(
-            (id) =>
-              !Number.isInteger(id) || id <= 0,
-          ) ||
-          new Set(selectedOptionIds).size !==
-            selectedOptionIds.length
+          selectedOptionIds.some((id) => !Number.isInteger(id) || id <= 0) ||
+          new Set(selectedOptionIds).size !== selectedOptionIds.length
         ) {
-          throw new BadRequestException(
-            'Geçersiz ürün seçenekleri.',
-          );
+          throw new BadRequestException('Geçersiz ürün seçenekleri.');
         }
 
-        const branchProduct =
-          await branchProductRepo.findOne({
-            where: {
-              branch_id: data.branchId,
-              product_id: item.productId,
-            },
-          });
+        const branchProduct = await branchProductRepo.findOne({
+          where: {
+            branch_id: data.branchId,
+            product_id: item.productId,
+          },
+        });
 
-        if (
-          !branchProduct ||
-          !branchProduct.is_in_stock
-        ) {
+        if (!branchProduct || !branchProduct.is_in_stock) {
           throw new BadRequestException(
             `Ürün (ID: ${item.productId}) bu şubede mevcut değil veya stokta yok.`,
           );
@@ -165,32 +162,26 @@ export class OrdersService {
           },
         });
 
-        const availableOptions = groups.flatMap(
-          (group) => group.options ?? [],
-        );
+        const availableOptions = groups.flatMap((group) => group.options ?? []);
 
-        const selectedOptions =
-          selectedOptionIds.map((optionId) => {
-            const option = availableOptions.find(
-              (availableOption) =>
-                availableOption.id === optionId,
+        const selectedOptions = selectedOptionIds.map((optionId) => {
+          const option = availableOptions.find(
+            (availableOption) => availableOption.id === optionId,
+          );
+
+          if (!option) {
+            throw new BadRequestException(
+              `Seçenek (ID: ${optionId}) bu ürüne ait değil.`,
             );
+          }
 
-            if (!option) {
-              throw new BadRequestException(
-                `Seçenek (ID: ${optionId}) bu ürüne ait değil.`,
-              );
-            }
-
-            return option;
-          });
+          return option;
+        });
 
         for (const group of groups) {
-          const selectedCount =
-            selectedOptions.filter(
-              (option) =>
-                option.group_id === group.id,
-            ).length;
+          const selectedCount = selectedOptions.filter(
+            (option) => option.group_id === group.id,
+          ).length;
 
           if (
             selectedCount < group.min_selectable ||
@@ -204,44 +195,35 @@ export class OrdersService {
 
         let optionsTotal = 0;
 
-        const orderItemOptions: OrderItemOption[] =
-          [];
+        const orderItemOptions: OrderItemOption[] = [];
 
         for (const option of selectedOptions) {
-          const branchOptionPrice =
-            await branchOptionPriceRepo.findOne({
-              where: {
-                branch_id: data.branchId,
-                option_id: option.id,
-              },
-            });
+          const branchOptionPrice = await branchOptionPriceRepo.findOne({
+            where: {
+              branch_id: data.branchId,
+              option_id: option.id,
+            },
+          });
 
           const additionalPrice =
             branchOptionPrice?.additional_price != null
-              ? Number(
-                  branchOptionPrice.additional_price,
-                )
+              ? Number(branchOptionPrice.additional_price)
               : Number(option.base_additional_price);
 
           optionsTotal += additionalPrice;
 
-          const orderItemOption =
-            new OrderItemOption();
+          const orderItemOption = new OrderItemOption();
 
           orderItemOption.option_id = option.id;
 
-          orderItemOption.additional_price =
-            additionalPrice;
+          orderItemOption.additional_price = additionalPrice;
 
           orderItemOptions.push(orderItemOption);
         }
 
-        const basePrice = Number(
-          branchProduct.price,
-        );
+        const basePrice = Number(branchProduct.price);
 
-        const unitPrice =
-          basePrice + optionsTotal;
+        const unitPrice = basePrice + optionsTotal;
 
         const orderItem = new OrderItem();
 
@@ -267,36 +249,28 @@ export class OrdersService {
       // KAMPANYA VE KUPON DEĞERLENDİRMESİ
       // ----------------------------------------------
 
-      const normalizedCouponCode =
-        data.couponCode?.trim().toUpperCase();
+      const normalizedCouponCode = data.couponCode?.trim().toUpperCase();
 
-      const evaluation =
-        await this.campaignsService.evaluateCart(
-          totalAmount,
-          normalizedCouponCode,
-          undefined,
-          data.userId,
-          {
-            branchId: data.branchId,
-            items: data.items,
-          },
-        );
+      const evaluation = await this.campaignsService.evaluateCart(
+        totalAmount,
+        normalizedCouponCode,
+        undefined,
+        data.userId,
+        {
+          branchId: data.branchId,
+          items: data.items,
+        },
+      );
 
       const discountAmount = this.roundMoney(
         Number(evaluation.discountAmount ?? 0),
       );
 
       const finalAmount = this.roundMoney(
-        Math.max(
-          0,
-          totalAmount - discountAmount,
-        ),
+        Math.max(0, totalAmount - discountAmount),
       );
 
-      if (
-        Number(evaluation.finalAmount) !==
-        finalAmount
-      ) {
+      if (Number(evaluation.finalAmount) !== finalAmount) {
         throw new BadRequestException(
           'Kampanya tutarı doğrulanamadı. Lütfen tekrar deneyin.',
         );
@@ -311,69 +285,46 @@ export class OrdersService {
       if (normalizedCouponCode) {
         selectedCoupon = await couponRepo
           .createQueryBuilder('coupon')
-          .setLock('pessimistic_write')
-          .leftJoinAndSelect(
-            'coupon.campaign',
-            'campaign',
-          )
-          .where(
-            'LOWER(coupon.coupon_code) = LOWER(:couponCode)',
-            {
-              couponCode: normalizedCouponCode,
-            },
-          )
+          .setLock('pessimistic_write', undefined, ['coupon'])
+          .leftJoinAndSelect('coupon.campaign', 'campaign')
+          .where('LOWER(coupon.coupon_code) = LOWER(:couponCode)', {
+            couponCode: normalizedCouponCode,
+          })
           .getOne();
 
         if (
           !selectedCoupon ||
           !selectedCoupon.is_active ||
-          selectedCoupon.used_count >=
-            selectedCoupon.usage_limit
+          selectedCoupon.used_count >= selectedCoupon.usage_limit
         ) {
-          throw new BadRequestException(
-            'Kupon artık kullanılamıyor.',
-          );
+          throw new BadRequestException('Kupon artık kullanılamıyor.');
         }
 
-        const existingRedemption =
-          await couponRedemptionRepo.findOne({
-            where: {
-              coupon_id: selectedCoupon.id,
-              user_id: data.userId,
-            },
-          });
+        const existingRedemption = await couponRedemptionRepo.findOne({
+          where: {
+            coupon_id: selectedCoupon.id,
+            user_id: data.userId,
+          },
+        });
 
         if (existingRedemption) {
-          throw new BadRequestException(
-            'Bu kuponu daha önce kullandınız.',
-          );
+          throw new BadRequestException('Bu kuponu daha önce kullandınız.');
         }
 
         if (
           !selectedCoupon.campaign ||
-          selectedCoupon.campaign.id !==
-            evaluation.campaignId
+          selectedCoupon.campaign.id !== evaluation.campaignId
         ) {
-          throw new BadRequestException(
-            'Kupon kampanyası doğrulanamadı.',
-          );
+          throw new BadRequestException('Kupon kampanyası doğrulanamadı.');
         }
       }
-
-      // ----------------------------------------------
-      // SİPARİŞİ KAYDET
-      // ----------------------------------------------
-
       const order = orderRepo.create({
-        order_number:
-          'CC-' +
-          Date.now().toString().slice(-6),
+        order_number: 'CC-' + Date.now().toString().slice(-6),
 
         user_id: data.userId,
         branch_id: data.branchId,
 
-        campaign_id:
-          evaluation.campaignId ?? null,
+        campaign_id: evaluation.campaignId ?? null,
 
         total_amount: totalAmount,
         discount_amount: discountAmount,
@@ -384,30 +335,24 @@ export class OrdersService {
         items: orderItems,
       });
 
-      const savedOrder =
-        await orderRepo.save(order);
+      const savedOrder = await orderRepo.save(order);
 
       // ----------------------------------------------
       // ÜRÜN SEÇENEKLERİNİ KAYDET
       // ----------------------------------------------
 
       for (const entry of optionsToSave) {
-        const savedItem =
-          savedOrder.items[entry.itemIndex];
+        const savedItem = savedOrder.items[entry.itemIndex];
 
         if (!savedItem?.id) {
-          throw new Error(
-            'Sipariş ürün satırı kaydedilemedi.',
-          );
+          throw new Error('Sipariş ürün satırı kaydedilemedi.');
         }
 
         for (const option of entry.options) {
           option.order_item_id = savedItem.id;
         }
 
-        await orderItemOptionRepo.save(
-          entry.options,
-        );
+        await orderItemOptionRepo.save(entry.options);
       }
 
       // ----------------------------------------------
@@ -415,16 +360,13 @@ export class OrdersService {
       // ----------------------------------------------
 
       if (selectedCoupon) {
-        const redemption =
-          couponRedemptionRepo.create({
-            coupon_id: selectedCoupon.id,
-            order_id: savedOrder.id,
-            user_id: data.userId,
-          });
+        const redemption = couponRedemptionRepo.create({
+          coupon_id: selectedCoupon.id,
+          order_id: savedOrder.id,
+          user_id: data.userId,
+        });
 
-        await couponRedemptionRepo.save(
-          redemption,
-        );
+        await couponRedemptionRepo.save(redemption);
 
         selectedCoupon.used_count += 1;
 
@@ -435,22 +377,19 @@ export class OrdersService {
       // TAM SİPARİŞ BİLGİSİNİ DÖNDÜR
       // ----------------------------------------------
 
-      const completeOrder =
-        await orderRepo.findOne({
-          where: {
-            id: savedOrder.id,
+      const completeOrder = await orderRepo.findOne({
+        where: {
+          id: savedOrder.id,
+        },
+        relations: {
+          items: {
+            options: true,
           },
-          relations: {
-            items: {
-              options: true,
-            },
-          },
-        });
+        },
+      });
 
       if (!completeOrder) {
-        throw new Error(
-          'Oluşturulan sipariş tekrar okunamadı.',
-        );
+        throw new Error('Oluşturulan sipariş tekrar okunamadı.');
       }
 
       return completeOrder;
@@ -462,115 +401,89 @@ export class OrdersService {
   // --------------------------------------------------
 
   async getMyOrders(userId: number) {
-    if (
-      !Number.isInteger(userId) ||
-      userId <= 0
-    ) {
-      throw new BadRequestException(
-        'Geçersiz kullanıcı bilgisi.',
-      );
+    if (!Number.isInteger(userId) || userId <= 0) {
+      throw new BadRequestException('Geçersiz kullanıcı bilgisi.');
     }
 
-    return this.dataSource
-      .getRepository(Order)
-      .find({
-        where: {
-          user_id: userId,
+    return this.dataSource.getRepository(Order).find({
+      where: {
+        user_id: userId,
+      },
+      relations: {
+        items: {
+          product: true,
+          options: true,
         },
-        relations: {
-          items: {
-            product: true,
-            options: true,
-          },
-        },
-        order: {
-          created_at: 'DESC',
-        },
-      });
+      },
+      order: {
+        created_at: 'DESC',
+      },
+    });
   }
 
   // --------------------------------------------------
   // MÜŞTERİ SİPARİŞ İPTALİ
   // --------------------------------------------------
 
-  async cancelOrder(
-    orderId: number,
-    userId: number,
-  ) {
+  async cancelOrder(orderId: number, userId: number) {
     if (
       !Number.isInteger(orderId) ||
       orderId <= 0 ||
       !Number.isInteger(userId) ||
       userId <= 0
     ) {
-      throw new BadRequestException(
-        'Geçersiz sipariş veya kullanıcı bilgisi.',
-      );
+      throw new BadRequestException('Geçersiz sipariş veya kullanıcı bilgisi.');
     }
 
-    const cancelledOrder =
-      await this.dataSource.transaction(
-        async (manager) => {
-          const orderRepo =
-            manager.getRepository(Order);
+    const cancelledOrder = await this.dataSource.transaction(
+      async (manager) => {
+        const orderRepo = manager.getRepository(Order);
 
-          const order = await orderRepo.findOne({
-            where: {
-              id: orderId,
-            },
-            lock: {
-              mode: 'pessimistic_write',
-            },
-          });
+        const order = await orderRepo.findOne({
+          where: {
+            id: orderId,
+          },
+          lock: {
+            mode: 'pessimistic_write',
+          },
+        });
 
-          if (!order) {
-            throw new NotFoundException(
-              'Sipariş bulunamadı.',
-            );
-          }
+        if (!order) {
+          throw new NotFoundException('Sipariş bulunamadı.');
+        }
 
-          if (order.user_id !== userId) {
-            throw new BadRequestException(
-              'Bu siparişi iptal etme yetkiniz yok.',
-            );
-          }
+        if (order.user_id !== userId) {
+          throw new BadRequestException('Bu siparişi iptal etme yetkiniz yok.');
+        }
 
-          const cancellableStatuses = [
-            'Pending',
-            'Accepted',
-            'Preparing',
-            'Ready',
-          ];
+        const cancellableStatuses = [
+          'Pending',
+          'Accepted',
+          'Preparing',
+          'Ready',
+        ];
 
-          if (
-            !cancellableStatuses.includes(
-              order.status,
-            )
-          ) {
-            throw new BadRequestException(
-              'Bu sipariş mevcut durumunda iptal edilemez.',
-            );
-          }
-
-          order.status = 'Cancelled';
-
-          const savedOrder =
-            await orderRepo.save(order);
-
-          await this.releaseCouponForOrder(
-            manager,
-            savedOrder.id,
+        if (!cancellableStatuses.includes(order.status)) {
+          throw new BadRequestException(
+            'Bu sipariş mevcut durumunda iptal edilemez.',
           );
+        }
 
-          await this.reverseLoyaltyForOrder(
-            manager,
-            savedOrder.user_id,
-            savedOrder.id,
-          );
+        order.status = 'Cancelled';
 
-          return savedOrder;
-        },
-      );
+        const savedOrder = await orderRepo.save(order);
+
+        await this.releaseCouponForOrder(manager, savedOrder.id);
+
+        await this.reverseLoyaltyForOrder(
+          manager,
+          savedOrder.user_id,
+          savedOrder.id,
+        );
+
+        return savedOrder;
+      },
+    );
 
     this.ordersGateway.notifyOrderStatusChanged(
       cancelledOrder.id,
@@ -585,25 +498,19 @@ export class OrdersService {
   // İPTALDE KUPON KULLANIMINI GERİ AL
   // --------------------------------------------------
 
-  private async releaseCouponForOrder(
-    manager: EntityManager,
-    orderId: number,
-  ) {
-    const redemptionRepo =
-      manager.getRepository(CouponRedemption);
+  private async releaseCouponForOrder(manager: EntityManager, orderId: number) {
+    const redemptionRepo = manager.getRepository(CouponRedemption);
 
-    const couponRepo =
-      manager.getRepository(Coupon);
+    const couponRepo = manager.getRepository(Coupon);
 
-    const redemption =
-      await redemptionRepo.findOne({
-        where: {
-          order_id: orderId,
-        },
-        lock: {
-          mode: 'pessimistic_write',
-        },
-      });
+    const redemption = await redemptionRepo.findOne({
+      where: {
+        order_id: orderId,
+      },
+      lock: {
+        mode: 'pessimistic_write',
+      },
+    });
 
     if (!redemption) {
       return;
@@ -619,15 +526,10 @@ export class OrdersService {
     });
 
     if (!coupon) {
-      throw new NotFoundException(
-        'Siparişin kupon kaydı bulunamadı.',
-      );
+      throw new NotFoundException('Siparişin kupon kaydı bulunamadı.');
     }
 
-    coupon.used_count = Math.max(
-      0,
-      coupon.used_count - 1,
-    );
+    coupon.used_count = Math.max(0, coupon.used_count - 1);
 
     await couponRepo.save(coupon);
 
@@ -643,34 +545,30 @@ export class OrdersService {
     userId: number,
     orderId: number,
   ) {
-    const accountRepo =
-      manager.getRepository(LoyaltyAccount);
+    const accountRepo = manager.getRepository(LoyaltyAccount);
 
-    const transactionRepo =
-      manager.getRepository(LoyaltyTransaction);
+    const transactionRepo = manager.getRepository(LoyaltyTransaction);
 
-    const earnTransaction =
-      await transactionRepo.findOne({
-        where: {
-          order_id: orderId,
-          transaction_type: 'EARN',
-        },
-        lock: {
-          mode: 'pessimistic_write',
-        },
-      });
+    const earnTransaction = await transactionRepo.findOne({
+      where: {
+        order_id: orderId,
+        transaction_type: 'EARN',
+      },
+      lock: {
+        mode: 'pessimistic_write',
+      },
+    });
 
     if (!earnTransaction) {
       return;
     }
 
-    const existingReversal =
-      await transactionRepo.findOne({
-        where: {
-          order_id: orderId,
-          transaction_type: 'REVERSAL',
-        },
-      });
+    const existingReversal = await transactionRepo.findOne({
+      where: {
+        order_id: orderId,
+        transaction_type: 'REVERSAL',
+      },
+    });
 
     if (existingReversal) {
       return;
@@ -686,39 +584,30 @@ export class OrdersService {
     });
 
     if (!account) {
-      throw new NotFoundException(
-        'Sadakat hesabı bulunamadı.',
-      );
+      throw new NotFoundException('Sadakat hesabı bulunamadı.');
     }
 
     account.total_points = Math.max(
       0,
-      account.total_points -
-        earnTransaction.points_changed,
+      account.total_points - earnTransaction.points_changed,
     );
 
     account.current_stamps = Math.max(
       0,
-      account.current_stamps -
-        earnTransaction.stamps_changed,
+      account.current_stamps - earnTransaction.stamps_changed,
     );
 
     await accountRepo.save(account);
 
-    const reversalTransaction =
-      transactionRepo.create({
-        loyalty_account_id: account.id,
-        order_id: orderId,
-        transaction_type: 'REVERSAL',
-        points_changed:
-          -earnTransaction.points_changed,
-        stamps_changed:
-          -earnTransaction.stamps_changed,
-      });
+    const reversalTransaction = transactionRepo.create({
+      loyalty_account_id: account.id,
+      order_id: orderId,
+      transaction_type: 'REVERSAL',
+      points_changed: -earnTransaction.points_changed,
+      stamps_changed: -earnTransaction.stamps_changed,
+    });
 
-    await transactionRepo.save(
-      reversalTransaction,
-    );
+    await transactionRepo.save(reversalTransaction);
   }
 
   // --------------------------------------------------
@@ -726,32 +615,27 @@ export class OrdersService {
   // --------------------------------------------------
 
   getBranchOrders(branchId: number) {
-    return this.dataSource
-      .getRepository(Order)
-      .find({
-        where: {
-          branch_id: branchId,
+    return this.dataSource.getRepository(Order).find({
+      where: {
+        branch_id: branchId,
+      },
+      relations: {
+        items: {
+          product: true,
+          options: true,
         },
-        relations: {
-          items: {
-            product: true,
-            options: true,
-          },
-        },
-        order: {
-          created_at: 'DESC',
-        },
-      });
+      },
+      order: {
+        created_at: 'DESC',
+      },
+    });
   }
 
   // --------------------------------------------------
   // ŞUBE SİPARİŞ DURUMU GÜNCELLEME
   // --------------------------------------------------
 
-  async updateStatus(
-    orderId: number,
-    status: string,
-  ) {
+  async updateStatus(orderId: number, status: string) {
     const allowedStatuses = [
       'Pending',
       'Accepted',
@@ -762,78 +646,60 @@ export class OrdersService {
     ];
 
     if (!allowedStatuses.includes(status)) {
-      throw new BadRequestException(
-        'Geçersiz sipariş durumu.',
-      );
+      throw new BadRequestException('Geçersiz sipariş durumu.');
     }
 
-    const updatedOrder =
-      await this.dataSource.transaction(
-        async (manager) => {
-          const orderRepo =
-            manager.getRepository(Order);
+    const updatedOrder = await this.dataSource.transaction(async (manager) => {
+      const orderRepo = manager.getRepository(Order);
 
-          const order = await orderRepo.findOne({
-            where: {
-              id: orderId,
-            },
-            lock: {
-              mode: 'pessimistic_write',
-            },
-          });
-
-          if (!order) {
-            throw new NotFoundException(
-              'Sipariş bulunamadı.',
-            );
-          }
-
-          if (
-            order.status === 'Cancelled' ||
-            order.status === 'Delivered'
-          ) {
-            throw new BadRequestException(
-              'Tamamlanmış veya iptal edilmiş siparişin durumu değiştirilemez.',
-            );
-          }
-
-          const previousStatus = order.status;
-
-          order.status = status;
-
-          const savedOrder =
-            await orderRepo.save(order);
-
-          if (status === 'Cancelled') {
-            await this.releaseCouponForOrder(
-              manager,
-              savedOrder.id,
-            );
-
-            await this.reverseLoyaltyForOrder(
-              manager,
-              savedOrder.user_id,
-              savedOrder.id,
-            );
-          }
-
-          if (
-            status === 'Delivered' &&
-            previousStatus !== 'Delivered'
-          ) {
-            await this.earnLoyaltyForOrder(
-              manager,
-              savedOrder.user_id,
-              savedOrder.id,
-              Number(savedOrder.final_amount),
-              savedOrder.created_at,
-              savedOrder.branch_id,
-            );
-          }
-
-          return savedOrder;
+      const order = await orderRepo.findOne({
+        where: {
+          id: orderId,
         },
-      );
+        lock: {
+          mode: 'pessimistic_write',
+        },
+      });
+
+      if (!order) {
+        throw new NotFoundException('Sipariş bulunamadı.');
+      }
+
+      if (order.status === 'Cancelled' || order.status === 'Delivered') {
+        throw new BadRequestException(
+          'Tamamlanmış veya iptal edilmiş siparişin durumu değiştirilemez.',
+        );
+      }
+
+      const previousStatus = order.status;
+
+      order.status = status;
+
+      const savedOrder = await orderRepo.save(order);
+
+      if (status === 'Cancelled') {
+        await this.releaseCouponForOrder(manager, savedOrder.id);
+
+        await this.reverseLoyaltyForOrder(
+          manager,
+          savedOrder.user_id,
+          savedOrder.id,
+        );
+      }
+
+      if (status === 'Delivered' && previousStatus !== 'Delivered') {
+        await this.earnLoyaltyForOrder(
+          manager,
+          savedOrder.user_id,
+          savedOrder.id,
+          Number(savedOrder.final_amount),
+          savedOrder.created_at,
+          savedOrder.branch_id,
+        );
+      }
+
+      return savedOrder;
+    });
 
     this.ordersGateway.notifyOrderStatusChanged(
       updatedOrder.id,
@@ -849,13 +715,10 @@ export class OrdersService {
   // --------------------------------------------------
 
   private getIstanbulWeekday(date: Date): number {
-    const weekday = new Intl.DateTimeFormat(
-      'en-US',
-      {
-        timeZone: 'Europe/Istanbul',
-        weekday: 'short',
-      },
-    ).format(date);
+    const weekday = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Europe/Istanbul',
+      weekday: 'short',
+    }).format(date);
 
     const weekdayMap: Record<string, number> = {
       Mon: 1,
@@ -880,15 +743,13 @@ export class OrdersService {
     orderDate: Date,
     branchId: number,
   ): Promise<number> {
-    const weekday =
-      this.getIstanbulWeekday(orderDate);
+    const weekday = this.getIstanbulWeekday(orderDate);
 
     if (weekday !== 6 && weekday !== 7) {
       return 0;
     }
 
-    const campaignRepo =
-      manager.getRepository(Campaign);
+    const campaignRepo = manager.getRepository(Campaign);
 
     const campaigns = await campaignRepo.find({
       where: {
@@ -899,80 +760,58 @@ export class OrdersService {
       },
     });
 
-    const matchingCampaign = campaigns.find(
-      (campaign) => {
-        if (
-          campaign.branch_id !== null &&
-          campaign.branch_id !== branchId
-        ) {
+    const matchingCampaign = campaigns.find((campaign) => {
+      if (campaign.branch_id !== null && campaign.branch_id !== branchId) {
+        return false;
+      }
+
+      if (
+        orderDate < new Date(campaign.start_date) ||
+        orderDate > new Date(campaign.end_date)
+      ) {
+        return false;
+      }
+
+      if (orderAmount < Number(campaign.min_cart_amount)) {
+        return false;
+      }
+
+      const bonusRule = campaign.rules?.find(
+        (rule) => rule.rule_type.toUpperCase() === 'BONUS_POINTS',
+      );
+
+      if (!bonusRule) {
+        return false;
+      }
+
+      const weekdayRule = campaign.rules?.find(
+        (rule) => rule.rule_type.toUpperCase() === 'WEEKDAYS',
+      );
+
+      if (weekdayRule) {
+        const allowedDays = weekdayRule.rule_value
+          .split(',')
+          .map((value) => Number(value.trim()));
+
+        if (!allowedDays.includes(weekday)) {
           return false;
         }
+      }
 
-        if (
-          orderDate < new Date(campaign.start_date) ||
-          orderDate > new Date(campaign.end_date)
-        ) {
-          return false;
-        }
-
-        if (
-          orderAmount <
-          Number(campaign.min_cart_amount)
-        ) {
-          return false;
-        }
-
-        const bonusRule = campaign.rules?.find(
-          (rule) =>
-            rule.rule_type.toUpperCase() ===
-            'BONUS_POINTS',
-        );
-
-        if (!bonusRule) {
-          return false;
-        }
-
-        const weekdayRule =
-          campaign.rules?.find(
-            (rule) =>
-              rule.rule_type.toUpperCase() ===
-              'WEEKDAYS',
-          );
-
-        if (weekdayRule) {
-          const allowedDays =
-            weekdayRule.rule_value
-              .split(',')
-              .map((value) => Number(value.trim()));
-
-          if (!allowedDays.includes(weekday)) {
-            return false;
-          }
-        }
-
-        return true;
-      },
-    );
+      return true;
+    });
 
     if (!matchingCampaign) {
       return 0;
     }
 
-    const bonusRule =
-      matchingCampaign.rules.find(
-        (rule) =>
-          rule.rule_type.toUpperCase() ===
-          'BONUS_POINTS',
-      );
-
-    const bonusPoints = Number(
-      bonusRule?.rule_value ?? 0,
+    const bonusRule = matchingCampaign.rules.find(
+      (rule) => rule.rule_type.toUpperCase() === 'BONUS_POINTS',
     );
 
-    if (
-      !Number.isInteger(bonusPoints) ||
-      bonusPoints <= 0
-    ) {
+    const bonusPoints = Number(bonusRule?.rule_value ?? 0);
+
+    if (!Number.isInteger(bonusPoints) || bonusPoints <= 0) {
       return 0;
     }
 
@@ -991,19 +830,16 @@ export class OrdersService {
     orderDate: Date,
     branchId: number,
   ) {
-    const accountRepo =
-      manager.getRepository(LoyaltyAccount);
+    const accountRepo = manager.getRepository(LoyaltyAccount);
 
-    const transactionRepo =
-      manager.getRepository(LoyaltyTransaction);
+    const transactionRepo = manager.getRepository(LoyaltyTransaction);
 
-    const existingTransaction =
-      await transactionRepo.findOne({
-        where: {
-          order_id: orderId,
-          transaction_type: 'EARN',
-        },
-      });
+    const existingTransaction = await transactionRepo.findOne({
+      where: {
+        order_id: orderId,
+        transaction_type: 'EARN',
+      },
+    });
 
     if (existingTransaction) {
       return;
@@ -1026,41 +862,33 @@ export class OrdersService {
       });
     }
 
-    const basePoints = Math.floor(
-      orderAmount * 0.1,
+    const basePoints = Math.floor(orderAmount * 0.1);
+
+    const bonusPoints = await this.getWeekendBonusPoints(
+      manager,
+      orderAmount,
+      orderDate,
+      branchId,
     );
 
-    const bonusPoints =
-      await this.getWeekendBonusPoints(
-        manager,
-        orderAmount,
-        orderDate,
-        branchId,
-      );
-
-    const earnedPoints =
-      basePoints + bonusPoints;
+    const earnedPoints = basePoints + bonusPoints;
 
     const earnedStamps = 1;
 
     account.total_points += earnedPoints;
     account.current_stamps += earnedStamps;
 
-    const savedAccount =
-      await accountRepo.save(account);
+    const savedAccount = await accountRepo.save(account);
 
-    const earnTransaction =
-      transactionRepo.create({
-        loyalty_account_id: savedAccount.id,
-        order_id: orderId,
-        transaction_type: 'EARN',
-        points_changed: earnedPoints,
-        stamps_changed: earnedStamps,
-      });
+    const earnTransaction = transactionRepo.create({
+      loyalty_account_id: savedAccount.id,
+      order_id: orderId,
+      transaction_type: 'EARN',
+      points_changed: earnedPoints,
+      stamps_changed: earnedStamps,
+    });
 
-    await transactionRepo.save(
-      earnTransaction,
-    );
+    await transactionRepo.save(earnTransaction);
   }
 
   // --------------------------------------------------

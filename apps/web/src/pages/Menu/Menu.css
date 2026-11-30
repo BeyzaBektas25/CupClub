@@ -1,0 +1,316 @@
+
+.menu-page {
+  min-height: 100vh;
+  background: #FCF5E9;
+  color: #7A4A2F;
+  font-family: Arial, sans-serif;
+}
+
+/* ÜST PUDRA ALAN */
+.menu-hero {
+  position: relative;
+  background: #ECCAB9;
+  padding-bottom: 85px;
+}
+
+.menu-heading {
+  text-align: center;
+  padding: 45px 20px 20px;
+  margin-bottom: 0;
+}
+
+.menu-label {
+  display: inline-block;
+  color: #7A4A2F;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  margin-bottom: 12px;
+}
+
+.menu-heading h1 {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-size: 42px;
+  color: #7A4A2F;
+}
+
+.menu-heading p {
+  color: #7A4A2F;
+  font-size: 16px;
+  margin-top: 12px;
+}
+
+/* ARAMA KUTUSU */
+.menu-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 86%;
+  max-width: 1250px;
+  margin: 15px auto 0;
+  padding: 16px 22px;
+  background: white;
+  border-radius: 12px;
+}
+
+.menu-search span {
+  font-size: 25px;
+  color: #7A4A2F;
+}
+
+.menu-search input {
+  width: 100%;
+  border: none;
+  outline: none;
+  font-size: 15px;
+  color: #7A4A2F;
+  background: transparent;
+}
+
+/* ORGANİK DALGA */
+.menu-wave {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 100%;
+  height: 85px;
+  display: block;
+}
+
+/* KREM ÜRÜN ALANI */
+.menu-content {
+  max-width: 1250px;
+  margin: 0 auto;
+  padding: 20px 35px 80px;
+}
+
+
+/* KATEGORİLER */
+.menu-categories {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 40px;
+}
+
+.menu-category-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  width: 100%;
+}
+
+.menu-category-row button {
+  border: 1px solid #DDB99C;
+  background: #FFFDFC;
+  color: #7A4A2F;
+  padding: 12px 22px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.menu-category-row button:hover {
+  background: #E9CCB4;
+}
+
+.menu-category-row button.selected {
+  background: #7A4A2F;
+  color: white;
+  border-color: #7A4A2F;
+}
+
+
+/* ÜRÜN KARTLARI */
+.menu-product-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.menu-product-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 285px;
+  padding: 25px;
+  background: #FFFCF7;
+  border: 1px solid #E9CCB4;
+  border-radius: 20px;
+  box-shadow: 0 5px 18px rgba(122, 74, 47, 0.06);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.menu-product-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 10px 25px rgba(122, 74, 47, 0.12);
+}
+
+
+.menu-product-icon {
+  position: relative;
+  width: 100%;
+  height: 300px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #F3E2D2;
+  border-radius: 16px;
+  font-size: 27px;
+  margin-bottom: 18px;
+}
+
+.menu-favorite-button {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: white;
+  color: #7A4A2F;
+  font-size: 23px;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+.menu-favorite-button.is-favorite {
+  color: #C65D68;
+}
+
+
+.menu-product-info {
+  flex: 1;
+}
+
+.menu-product-category {
+  color: #B18460;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+
+.menu-product-info {
+  flex: 1;
+  text-align: center;
+}
+
+.menu-product-info h2 {
+  font-size: 20px;
+  margin: 4px 0 10px;
+  color: #7A4A2F;
+  text-align: center;
+}
+
+.menu-allergen-section {
+  text-align: left;
+  margin-top: 0;
+}
+
+.menu-allergen-heading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #7A4A2F;
+  font-size: 14px;
+}
+
+.menu-allergen-icon {
+  font-size: 19px;
+  color: #B66B3D;
+}
+
+.menu-allergen-section p {
+  color: #98745E;
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 6px 0 18px;
+}
+
+
+.menu-product-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid #F0E2D5;
+  padding-top: 18px;
+}
+
+.menu-product-bottom strong {
+  font-size: 18px;
+  color: #7A4A2F;
+  white-space: nowrap;
+}
+
+.menu-product-bottom button {
+  border: none;
+  background: #7A4A2F;
+  color: white;
+  padding: 11px 17px;
+  border-radius: 22px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.menu-product-bottom button:hover {
+  background: #D59E6C;
+}
+
+.menu-message {
+  text-align: center;
+  padding: 35px;
+  color: #98745E;
+  font-size: 16px;
+}
+
+/* TABLET */
+@media (max-width: 950px) {
+  .menu-product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* MOBİL */
+@media (max-width: 600px) {
+  .menu-heading {
+    padding-top: 35px;
+  }
+
+  .menu-heading h1 {
+    font-size: 34px;
+  }
+
+  .menu-search {
+    width: 90%;
+  }
+
+  .menu-content {
+    padding: 20px 18px 55px;
+  }
+
+  .menu-product-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .menu-product-card {
+    min-height: 260px;
+  }
+
+  .menu-product-bottom button {
+    padding: 10px 14px;
+  }
+}

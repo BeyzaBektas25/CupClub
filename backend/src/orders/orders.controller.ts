@@ -1,4 +1,3 @@
-
 import {
   Controller,
   Post,
@@ -11,12 +10,7 @@ import {
   Req,
 } from '@nestjs/common';
 
-import {
-  ApiTags,
-  ApiOperation,
-  ApiBody,
-  ApiBearerAuth,
-} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBody, ApiBearerAuth } from '@nestjs/swagger';
 
 import { OrdersService } from './orders.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -26,6 +20,59 @@ import { BranchAccessGuard } from '../auth/branch-access.guard';
 @Controller()
 export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
+
+  // Müşteri sipariş oluşturmadan kuponu doğrular.
+  @Post('orders/validate-coupon')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Sepetteki kupon kodunu sipariş oluşturmadan doğrular',
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        branchId: { type: 'number', example: 1 },
+        couponCode: { type: 'string', example: 'WELCOME20' },
+        items: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              productId: { type: 'number', example: 1 },
+              quantity: { type: 'number', example: 2 },
+              optionIds: {
+                type: 'array',
+                items: { type: 'number' },
+              },
+            },
+            required: ['productId', 'quantity'],
+          },
+        },
+      },
+      required: ['branchId', 'couponCode', 'items'],
+    },
+  })
+  validateCoupon(
+    @Req() request: any,
+    @Body()
+    body: {
+      branchId: number;
+      couponCode: string;
+      items: {
+        productId: number;
+        quantity: number;
+        optionIds?: number[];
+      }[];
+    },
+  ) {
+    return this.ordersService.validateCoupon({
+      userId: request.user.id,
+      branchId: body.branchId,
+      couponCode: body.couponCode,
+      items: body.items,
+    });
+  }
 
   // Müşteri sipariş oluşturur.
   @Post('orders')
@@ -103,10 +150,7 @@ export class OrdersController {
     @Req() request: any,
     @Param('orderId', ParseIntPipe) orderId: number,
   ) {
-    return this.ordersService.cancelOrder(
-      orderId,
-      request.user.id,
-    );
+    return this.ordersService.cancelOrder(orderId, request.user.id);
   }
 
   // Şube personeli kendi şubesinin siparişlerini listeler.
@@ -116,9 +160,7 @@ export class OrdersController {
   @ApiOperation({
     summary: 'Yetkili şubenin siparişlerini listeler',
   })
-  getBranchOrders(
-    @Param('branchId', ParseIntPipe) branchId: number,
-  ) {
+  getBranchOrders(@Param('branchId', ParseIntPipe) branchId: number) {
     return this.ordersService.getBranchOrders(branchId);
   }
 
@@ -142,9 +184,6 @@ export class OrdersController {
     @Param('orderId', ParseIntPipe) orderId: number,
     @Body() body: { branchId: number; status: string },
   ) {
-    return this.ordersService.updateStatus(
-      orderId,
-      body.status,
-    );
+    return this.ordersService.updateStatus(orderId, body.status);
   }
 }
