@@ -1,3 +1,4 @@
+
 * {
   box-sizing: border-box;
 }
@@ -51,6 +52,8 @@
   margin: auto;
   padding: 35px 30px 70px;
 }
+
+/* Karşılama alanı */
 
 .welcome-section {
   min-height: 350px;
@@ -123,24 +126,23 @@
 .welcome-decoration {
   width: 230px;
   height: 230px;
-  border-radius: 50%;
-  background: #FCF5E9;
+  border-radius: 0;
+  background: transparent;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   margin-right: 45px;
 }
 
-.welcome-decoration span {
-  font-size: 95px;
+.welcome-decoration img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mix-blend-mode: normal;
 }
 
-.welcome-decoration p {
-  font-weight: 700;
-  margin: 0;
-}
+/* Şube alanı */
 
 .branch-section {
   margin: 35px 0;
@@ -164,6 +166,8 @@
   color: #92735E;
 }
 
+/* Bölüm başlıkları */
+
 .campaign-section,
 .popular-section {
   margin-top: 65px;
@@ -181,6 +185,8 @@
   margin: 0;
   font-size: 30px;
 }
+
+/* Kampanya carousel */
 
 .campaign-carousel {
   display: flex;
@@ -229,12 +235,6 @@
   background: #D59E6C;
 }
 
-@media (max-width: 600px) {
-  .campaign-card {
-    flex-basis: 100%;
-  }
-}
-
 .campaign-icon {
   font-size: 25px;
 }
@@ -256,56 +256,102 @@
   font-weight: 700;
 }
 
-.product-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 20px;
+/* Popüler ürünler carousel */
+
+.popular-carousel {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
 }
 
-.product-card {
+.popular-slider {
+  display: flex;
+  align-items: stretch;
+  gap: 20px;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  flex: 1;
+  padding: 10px 2px 18px;
+}
+
+.popular-slider::-webkit-scrollbar {
+  display: none;
+}
+
+.popular-card {
+  flex: 0 0 260px;
+  min-width: 260px;
   overflow: hidden;
   border-radius: 20px;
   background: white;
   border: 1px solid #E9CCB4;
+  text-align: center;
   transition: transform 0.2s, box-shadow 0.2s;
 }
 
-.product-card:hover {
+.popular-card:hover {
   transform: translateY(-5px);
   box-shadow: 0 10px 25px rgba(122, 74, 47, 0.12);
 }
 
-.product-placeholder {
-  height: 145px;
+.popular-image {
+  width: 100%;
+  height: 190px;
   background: #ECCAB9;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 65px;
+  overflow: hidden;
 }
 
-.product-info {
-  padding: 18px;
-}
-
-.product-info h3 {
-  font-size: 17px;
-  margin: 0 0 10px;
-}
-
-.product-info p {
-  color: #92735E;
-  font-size: 13px;
-  line-height: 1.5;
-  min-height: 38px;
-}
-
-.product-info strong {
+.popular-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
   display: block;
-  margin-top: 15px;
+}
+
+.popular-image span {
+  font-size: 55px;
+}
+
+.popular-card h3 {
+  min-height: 44px;
+  margin: 15px 10px 8px;
+  color: #7A4A2F;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.popular-card strong {
+  display: block;
+  margin: 0 0 18px;
   color: #7A4A2F;
   font-size: 18px;
 }
+
+.popular-arrow {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  border: none;
+  border-radius: 50%;
+  background: #7A4A2F;
+  color: white;
+  font-size: 28px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.popular-arrow:hover {
+  background: #D59E6C;
+}
+
+/* Diğer bağlantılar */
 
 .text-link {
   color: #7A4A2F;
@@ -315,6 +361,8 @@
 .text-link:hover {
   color: #D59E6C;
 }
+
+/* Sadakat alanı */
 
 .loyalty-banner {
   margin-top: 70px;
@@ -347,6 +395,8 @@
   white-space: nowrap;
 }
 
+/* Alt alan */
+
 .customer-footer {
   padding: 30px;
   text-align: center;
@@ -364,6 +414,8 @@
   color: #92735E;
   font-size: 13px;
 }
+
+/* Tablet */
 
 @media (max-width: 800px) {
   .customer-header {
@@ -385,10 +437,20 @@
     display: none;
   }
 
-  .product-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .popular-card {
+    flex-basis: calc(50% - 10px);
+  }
+
+  .popular-image {
+    height: 170px;
+  }
+
+  .campaign-card {
+    flex-basis: 100%;
   }
 }
+
+/* Mobil */
 
 @media (max-width: 550px) {
   .customer-home main {
@@ -406,24 +468,76 @@
     flex-direction: column;
   }
 
-  .campaign-grid {
-    grid-template-columns: 1fr;
+  .campaign-carousel {
+    gap: 7px;
+  }
+
+  .campaign-arrow {
+    flex-basis: 34px;
+    width: 34px;
+    height: 34px;
+    font-size: 23px;
   }
 
   .section-heading h2 {
     font-size: 24px;
   }
 
-  .product-grid {
-    gap: 12px;
+  .popular-card {
+    flex-basis: 75%;
+    min-width: 0;
   }
 
-  .product-info {
-    padding: 12px;
+  .popular-image {
+    height: 180px;
+  }
+
+  .popular-carousel {
+    gap: 7px;
+  }
+
+  .popular-arrow {
+    flex-basis: 34px;
+    width: 34px;
+    height: 34px;
+    font-size: 23px;
   }
 
   .customer-nav {
     gap: 12px;
     font-size: 13px;
   }
+}
+/* Popüler ürün kartları */
+.popular-card.menu-product-card {
+  min-height: 0;
+  height: 100%;
+  padding: 16px;
+}
+
+.popular-card .menu-product-icon {
+  height: 180px;
+  margin-bottom: 12px;
+}
+
+.popular-card .menu-product-info h2 {
+  font-size: 17px;
+  min-height: 42px;
+}
+
+.popular-card .menu-allergen-section {
+  text-align: left;
+}
+
+.popular-card .menu-allergen-section p {
+  margin-bottom: 12px;
+}
+
+.popular-card .menu-product-bottom {
+  padding-top: 12px;
+}
+
+.popular-card .menu-product-bottom button {
+  padding: 9px 12px;
+  font-size: 12px;
 }

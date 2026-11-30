@@ -141,7 +141,8 @@ FROM "Branches" b,
 WHERE bp.branch_id = b.id
   AND bp.product_id = p.id
   AND p.category_id = c.id
-  AND pl.product_name = p.name
-  AND p.is_active = true;
+    AND pl.product_name = p.name
+  AND p.is_active = true
+  AND bp."price" IS NULL;
 
 COMMIT;

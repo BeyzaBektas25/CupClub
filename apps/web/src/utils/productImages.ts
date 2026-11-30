@@ -16,7 +16,7 @@ function normalizeName(name: string): string {
 
 // Dosya adı ile ürün adı farklı olan özel durumlar.
 const imageAliases: Record<string, string> = {
-  sanssebastiancheesecake: "sansebastian",
+  sansebastiancheesecake: "sansebastian",
   sicakcikolata: "sicakcikolata",
 };
 
