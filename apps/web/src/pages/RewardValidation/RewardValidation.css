@@ -1,0 +1,176 @@
+
+.reward-validation-page {
+  min-height: 100vh;
+  padding: 45px 20px;
+  background: #FCF5E9;
+  display: flex;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.reward-validation-container {
+  width: 100%;
+  max-width: 560px;
+}
+
+.reward-validation-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 25px;
+  color: #7A4A2F;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+  transition: color 0.2s ease;
+}
+
+.reward-validation-back:hover {
+  color: #59351F;
+}
+
+.reward-validation-card {
+  padding: 38px;
+  background: #FFFDF9;
+  border: 1px solid #E9CCB4;
+  border-radius: 20px;
+  box-shadow: 0 10px 30px rgba(80, 48, 27, 0.08);
+  text-align: center;
+}
+
+.reward-validation-icon {
+  width: 76px;
+  height: 76px;
+  margin: 0 auto 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 22px;
+  background: #F3E5D8;
+  color: #7A4A2F;
+}
+
+.reward-validation-card h1 {
+  margin: 0 0 12px;
+  color: #7A4A2F;
+  font-size: 27px;
+  font-weight: 700;
+}
+
+.reward-validation-description {
+  margin: 0 auto 22px;
+  max-width: 410px;
+  color: #80634F;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.reward-validation-reward {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-bottom: 28px;
+  padding: 13px;
+  border: 1px solid #E9CCB4;
+  border-radius: 11px;
+  background: #FCF5E9;
+  color: #7A4A2F;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.reward-validation-card label {
+  display: block;
+  margin-bottom: 10px;
+  color: #65432F;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.reward-validation-card input {
+  width: 100%;
+  padding: 14px 15px;
+  border: 1px solid #D8BBA5;
+  border-radius: 10px;
+  outline: none;
+  background: white;
+  color: #59351F;
+  font-size: 14px;
+  box-sizing: border-box;
+  transition: border-color 0.2s ease;
+}
+
+.reward-validation-card input:focus {
+  border-color: #7A4A2F;
+}
+
+.reward-validation-card input::placeholder {
+  color: #B49A87;
+}
+
+.reward-validation-button {
+  width: 100%;
+  margin-top: 18px;
+  padding: 14px;
+  border: none;
+  border-radius: 10px;
+  background: #7A4A2F;
+  color: white;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.reward-validation-button:hover:not(:disabled) {
+  background: #59351F;
+}
+
+.reward-validation-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.reward-validation-message {
+  margin-top: 20px;
+  padding: 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: left;
+}
+
+.reward-validation-message.success {
+  background: #EAF4E8;
+  border: 1px solid #B8D6B2;
+  color: #38633A;
+}
+
+.reward-validation-message.error {
+  background: #FBECE8;
+  border: 1px solid #E8BDB2;
+  color: #963F32;
+}
+
+@media (max-width: 600px) {
+  .reward-validation-page {
+    padding: 28px 16px;
+  }
+
+  .reward-validation-card {
+    padding: 25px 20px;
+  }
+
+  .reward-validation-card h1 {
+    font-size: 23px;
+  }
+}
+.reward-validation-logo {
+  display: block;
+  width: 130px;
+  height: auto;
+  object-fit: contain;
+  margin-bottom: 20px;
+}

@@ -1,0 +1,151 @@
+
+.branch-profile-page {
+  min-height: 100vh;
+  background: #fcf5e9;
+  padding: 40px 20px;
+  color: #65432f;
+}
+
+.branch-profile-container {
+  max-width: 850px;
+  margin: 0 auto;
+}
+
+.branch-profile-back {
+  border: none;
+  background: transparent;
+  color: #7a4a2f;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 8px 0;
+  margin-bottom: 25px;
+}
+
+.branch-profile-back:hover {
+  color: #59351f;
+}
+
+.branch-profile-container h1 {
+  margin: 0 0 8px;
+  color: #7a4a2f;
+  font-size: 30px;
+}
+
+.branch-profile-description {
+  margin: 0 0 30px;
+  color: #8a705e;
+  font-size: 15px;
+}
+
+.branch-profile-card {
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 35px;
+  background: #fffdf9;
+  border: 1px solid #e9ccb4;
+  border-radius: 20px;
+  box-shadow: 0 8px 25px rgba(80, 48, 27, 0.08);
+  text-align: center;
+}
+
+.branch-profile-avatar {
+  width: 85px;
+  height: 85px;
+  margin: 0 auto 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #e9ccb4;
+  color: #7a4a2f;
+  font-size: 27px;
+  font-weight: 700;
+}
+
+.branch-profile-card h2 {
+  margin: 0 0 8px;
+  color: #65432f;
+  font-size: 23px;
+}
+
+.branch-profile-role {
+  display: inline-block;
+  padding: 7px 15px;
+  border-radius: 20px;
+  background: #fcf5e9;
+  color: #7a4a2f;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.branch-profile-details {
+  margin-top: 30px;
+  text-align: left;
+}
+
+.branch-profile-detail {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding: 17px 5px;
+  border-bottom: 1px solid #f0e3d7;
+}
+
+.branch-profile-detail:last-child {
+  border-bottom: none;
+}
+
+.branch-profile-detail span {
+  color: #927966;
+  font-size: 14px;
+}
+
+.branch-profile-detail strong {
+  color: #65432f;
+  font-size: 14px;
+  text-align: right;
+}
+
+@media (max-width: 600px) {
+  .branch-profile-page {
+    padding: 25px 15px;
+  }
+
+  .branch-profile-container h1 {
+    font-size: 25px;
+  }
+
+  .branch-profile-card {
+    padding: 25px 18px;
+  }
+
+  .branch-profile-detail {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .branch-profile-detail strong {
+    text-align: left;
+  }
+}
+.branch-profile-logo {
+  display: block;
+  width: 130px;
+  height: auto;
+  object-fit: contain;
+  margin-bottom: 20px;
+}
+
+.branch-profile-description {
+  margin-bottom: 25px;
+  text-align: left;
+}
+.branch-profile-card {
+  width: 100%;
+  max-width: 600px;
+  margin: 0;
+  box-sizing: border-box;
+}

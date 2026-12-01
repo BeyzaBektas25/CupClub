@@ -14,10 +14,13 @@ import Orders from "./pages/Orders/Orders";
 import Support from "./pages/Support/Support";
 import About from "./pages/About/About";
 import Favorites from "./pages/Favorites/Favorites";
+import BranchProfile from "./pages/BranchProfile/BranchProfile";
+import RewardQR from "./pages/RewardQR/RewardQR";
 
 function App() {
   return (
     <Routes>
+      <Route path="/branch/profile" element={<BranchProfile />} />
       <Route path="/favorites" element={<Favorites />} />
       <Route path="/support" element={<Support />} />
       <Route path="/about" element={<About />} />
@@ -34,6 +37,7 @@ function App() {
       <Route path="/customer" element={<CustomerHome />} />
       <Route path="/branches" element={<BranchSelection />} />
       <Route path="/menu" element={<Menu />} />
+      <Route path="/branch/reward-qr" element={<RewardQR />} />
     </Routes>
   );
 }
