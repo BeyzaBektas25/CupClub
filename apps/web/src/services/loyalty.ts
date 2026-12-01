@@ -54,8 +54,8 @@ export function generateRewardQR(
 export type ConsumeRewardResponse = {
   message: string;
   reward: string;
-  pointsSpent: number;
-  remainingPoints: number;
+  stampsSpent: number;
+  remainingStamps: number;
 };
 
 export function consumeRewardQR(qrToken: string, token: string) {
