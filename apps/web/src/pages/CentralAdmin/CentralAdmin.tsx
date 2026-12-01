@@ -17,6 +17,14 @@ import {
 import { apiRequest } from "../../services/api";
 import { getCampaigns, type Campaign } from "../../services/campaigns";
 import { createCampaign } from "../../services/campaigns";
+import {
+  getStaff,
+  createStaff,
+  updateStaff,
+  updateStaffStatus,
+  deleteStaff,
+  type Staff,
+} from "../../services/users";
 
 function CentralAdmin() {
   const [branches, setBranches] = useState<Branch[]>([]);
@@ -76,6 +84,26 @@ function CentralAdmin() {
   const [campaignIsActive, setCampaignIsActive] = useState(true);
   const [creatingCampaign, setCreatingCampaign] = useState(false);
 
+    // Personel yönetimi
+  const [staff, setStaff] = useState<Staff[]>([]);
+  const [loadingStaff, setLoadingStaff] = useState(true);
+  const [staffError, setStaffError] = useState("");
+
+  const [showStaffForm, setShowStaffForm] = useState(false);
+  const [editingStaffId, setEditingStaffId] = useState<number | null>(null);
+
+  const [staffFirstName, setStaffFirstName] = useState("");
+  const [staffLastName, setStaffLastName] = useState("");
+  const [staffEmail, setStaffEmail] = useState("");
+  const [staffPhone, setStaffPhone] = useState("");
+  const [staffPassword, setStaffPassword] = useState("");
+  const [staffBranchId, setStaffBranchId] = useState("");
+
+  const [savingStaff, setSavingStaff] = useState(false);
+  const [updatingStaffStatusId, setUpdatingStaffStatusId] =
+    useState<number | null>(null);
+  const [deletingStaffId, setDeletingStaffId] = useState<number | null>(null);
+
   // Şubeleri yükle
   useEffect(() => {
     async function loadBranches() {
@@ -98,6 +126,31 @@ function CentralAdmin() {
     }
 
     loadBranches();
+  }, []);
+
+    useEffect(() => {
+    async function loadStaff() {
+      const token = sessionStorage.getItem("access_token");
+
+      if (!token) {
+        setStaffError("Oturum bilgisi bulunamadı. Lütfen tekrar giriş yapın.");
+        setLoadingStaff(false);
+        return;
+      }
+
+      try {
+        const data = await getStaff(token);
+        setStaff(data);
+      } catch (err) {
+        setStaffError(
+          err instanceof Error ? err.message : "Personeller yüklenemedi.",
+        );
+      } finally {
+        setLoadingStaff(false);
+      }
+    }
+
+    loadStaff();
   }, []);
 
   // Ürünleri yükle
@@ -255,6 +308,134 @@ function CentralAdmin() {
       setShowBranchForm(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Şube oluşturulamadı.");
+    }
+    
+  }
+  async function handleSaveStaff(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const token = sessionStorage.getItem("access_token");
+
+    if (!token) {
+      setStaffError("Oturum bilgisi bulunamadı.");
+      return;
+    }
+
+    if (!staffBranchId) {
+      setStaffError("Lütfen personelin çalışacağı şubeyi seçin.");
+      return;
+    }
+
+    try {
+      setSavingStaff(true);
+      setStaffError("");
+
+      if (editingStaffId !== null) {
+        await updateStaff(token, editingStaffId, {
+          first_name: staffFirstName,
+          last_name: staffLastName,
+          email: staffEmail,
+          phone: staffPhone,
+          branch_id: Number(staffBranchId),
+        });
+      } else {
+        if (!staffPassword) {
+          setStaffError("Yeni personel için şifre girilmelidir.");
+          return;
+        }
+
+        await createStaff(token, {
+          first_name: staffFirstName,
+          last_name: staffLastName,
+          email: staffEmail,
+          phone: staffPhone,
+          password: staffPassword,
+          branch_id: Number(staffBranchId),
+        });
+      }
+
+      const updatedStaff = await getStaff(token);
+      setStaff(updatedStaff);
+
+      setStaffFirstName("");
+      setStaffLastName("");
+      setStaffEmail("");
+      setStaffPhone("");
+      setStaffPassword("");
+      setStaffBranchId("");
+      setEditingStaffId(null);
+      setShowStaffForm(false);
+    } catch (err) {
+      setStaffError(
+        err instanceof Error ? err.message : "Personel kaydedilemedi.",
+      );
+    } finally {
+      setSavingStaff(false);
+    }
+  }
+
+    async function handleToggleStaffStatus(person: Staff) {
+    const token = sessionStorage.getItem("access_token");
+
+    if (!token) {
+      setStaffError("Oturum bilgisi bulunamadı.");
+      return;
+    }
+
+    try {
+      setUpdatingStaffStatusId(person.id);
+      setStaffError("");
+
+      const newStatus = !person.is_active;
+
+      await updateStaffStatus(token, person.id, newStatus);
+
+      setStaff((currentStaff) =>
+        currentStaff.map((item) =>
+          item.id === person.id
+            ? { ...item, is_active: newStatus }
+            : item,
+        ),
+      );
+    } catch (err) {
+      setStaffError(
+        err instanceof Error
+          ? err.message
+          : "Personel durumu güncellenemedi.",
+      );
+    } finally {
+      setUpdatingStaffStatusId(null);
+    }
+  }
+
+  async function handleDeleteStaff(id: number) {
+    const confirmed = window.confirm(
+      "Bu personeli kalıcı olarak silmek istediğinize emin misiniz?",
+    );
+
+    if (!confirmed) return;
+
+    const token = sessionStorage.getItem("access_token");
+
+    if (!token) {
+      setStaffError("Oturum bilgisi bulunamadı.");
+      return;
+    }
+
+    try {
+      setDeletingStaffId(id);
+      setStaffError("");
+
+      await deleteStaff(token, id);
+
+      const updatedStaff = await getStaff(token);
+      setStaff(updatedStaff);
+    } catch (err) {
+      setStaffError(
+        err instanceof Error ? err.message : "Personel silinemedi.",
+      );
+    } finally {
+      setDeletingStaffId(null);
     }
   }
 
@@ -1049,6 +1230,166 @@ function CentralAdmin() {
           </div>
         )}
       </section>
+
+      <section>
+        <h2>Personel Yönetimi</h2>
+        <p>Şube personellerini ekle, düzenle ve yönet.</p>
+
+        <button
+          type="button"
+          onClick={() => {
+            setEditingStaffId(null);
+            setStaffFirstName("");
+            setStaffLastName("");
+            setStaffEmail("");
+            setStaffPhone("");
+            setStaffPassword("");
+            setStaffBranchId("");
+            setStaffError("");
+            setShowStaffForm(!showStaffForm);
+          }}
+        >
+          {showStaffForm ? "Formu Kapat" : "Yeni Personel Ekle"}
+        </button>
+
+        {showStaffForm && (
+          <form onSubmit={handleSaveStaff}>
+            <h3>
+              {editingStaffId !== null ? "Personel Bilgilerini Düzenle" : "Yeni Personel"}
+            </h3>
+
+            <label>Ad</label>
+            <input
+              required
+              value={staffFirstName}
+              onChange={(e) => setStaffFirstName(e.target.value)}
+              placeholder="Personelin adı"
+            />
+
+            <label>Soyad</label>
+            <input
+              required
+              value={staffLastName}
+              onChange={(e) => setStaffLastName(e.target.value)}
+              placeholder="Personelin soyadı"
+            />
+
+            <label>E-posta</label>
+            <input
+              type="email"
+              required
+              value={staffEmail}
+              onChange={(e) => setStaffEmail(e.target.value)}
+              placeholder="personel@cupclub.com"
+            />
+
+            <label>Telefon</label>
+            <input
+              required
+              value={staffPhone}
+              onChange={(e) => setStaffPhone(e.target.value)}
+              placeholder="05XXXXXXXXX"
+            />
+
+            {editingStaffId === null && (
+              <>
+                <label>Şifre</label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={staffPassword}
+                  onChange={(e) => setStaffPassword(e.target.value)}
+                  placeholder="En az 6 karakter"
+                />
+              </>
+            )}
+
+            <label>Çalışacağı Şube</label>
+            <select
+              required
+              value={staffBranchId}
+              onChange={(e) => setStaffBranchId(e.target.value)}
+            >
+              <option value="">Şube seçin</option>
+              {branches.map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.name}
+                </option>
+              ))}
+            </select>
+
+            {staffError && <p>{staffError}</p>}
+
+            <button type="submit" disabled={savingStaff}>
+              {savingStaff ? "Kaydediliyor..." : "Personeli Kaydet"}
+            </button>
+          </form>
+        )}
+
+        {staffError && !showStaffForm && <p>{staffError}</p>}
+
+        {loadingStaff ? (
+          <p>Personeller yükleniyor...</p>
+        ) : staff.length === 0 ? (
+          <p>Henüz kayıtlı personel bulunmuyor.</p>
+        ) : (
+          <div>
+            {staff.map((person) => (
+              <div key={person.id}>
+                <h3>
+                  {person.first_name} {person.last_name}
+                </h3>
+
+                <p>E-posta: {person.email}</p>
+                <p>Telefon: {person.phone}</p>
+                <p>Şube: {person.branch_name}</p>
+                <p>Durum: {person.is_active ? "Aktif" : "Pasif"}</p>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingStaffId(person.id);
+                    setStaffFirstName(person.first_name);
+                    setStaffLastName(person.last_name);
+                    setStaffEmail(person.email);
+                    setStaffPhone(person.phone);
+                    setStaffPassword("");
+                    setStaffBranchId(String(person.branch_id));
+                    setStaffError("");
+                    setShowStaffForm(true);
+                  }}
+                >
+                  Düzenle
+                </button>
+
+                <button
+                  type="button"
+                  disabled={updatingStaffStatusId === person.id}
+                  onClick={() => handleToggleStaffStatus(person)}
+                >
+                  {updatingStaffStatusId === person.id
+                    ? "Güncelleniyor..."
+                    : person.is_active
+                      ? "Pasifleştir"
+                      : "Aktifleştir"}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={deletingStaffId === person.id}
+                  onClick={() => handleDeleteStaff(person.id)}
+                >
+                  {deletingStaffId === person.id
+                    ? "Siliniyor..."
+                    : "Personeli Sil"}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
     </div>
   );
 }

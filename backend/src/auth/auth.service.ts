@@ -271,6 +271,7 @@ export class AuthService {
           first_name: user.first_name,
           last_name: user.last_name,
           email: user.email,
+          phone: user.phone ?? null,
           date_of_birth: user.date_of_birth ?? null,
         },
         roles: userRoles.map((item: { role: string }) => item.role),

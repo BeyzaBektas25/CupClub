@@ -7,7 +7,6 @@ function BranchProfile() {
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  
 
   useEffect(() => {
     async function loadProfile() {
@@ -47,14 +46,14 @@ function BranchProfile() {
   return (
     <div className="branch-profile-page">
       <div className="branch-profile-container">
-  <img
-    src={cupclubLogo}
-    alt="CupClub Logo"
-    className="branch-profile-logo"
-  />
+        <img
+          src={cupclubLogo}
+          alt="CupClub Logo"
+          className="branch-profile-logo"
+        />
 
-  <button
-    className="branch-profile-back"
+        <button
+          className="branch-profile-back"
           onClick={() => window.history.back()}
         >
           ← Geri Dön
@@ -79,10 +78,8 @@ function BranchProfile() {
 
           <div className="branch-profile-details">
             <div className="branch-profile-detail">
-              <span>Ad Soyad</span>
-              <strong>
-                {profile.user.first_name} {profile.user.last_name}
-              </strong>
+              <span>Telefon</span>
+              <strong>{profile?.user.phone || "Belirtilmemiş"}</strong>
             </div>
 
             <div className="branch-profile-detail">
