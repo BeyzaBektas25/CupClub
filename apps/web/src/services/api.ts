@@ -1,3 +1,4 @@
+
 const API_BASE_URL = 'http://localhost:3000/api';
 
 type ApiOptions = {
@@ -25,11 +26,22 @@ export async function apiRequest<T>(
   const data = responseText ? JSON.parse(responseText) : null;
 
   if (!response.ok) {
-    throw new Error(
+    const errorMessage =
       typeof data?.message === 'string'
         ? data.message
-        : 'Bir hata oluştu.'
-    );
+        : 'Bir hata oluştu.';
+
+    if (
+      response.status === 401 &&
+      options.token &&
+      errorMessage.includes('Hesabınız pasifleştirildi')
+    ) {
+      window.dispatchEvent(
+        new CustomEvent('staff-account-deactivated')
+      );
+    }
+
+    throw new Error(errorMessage);
   }
 
   return data as T;

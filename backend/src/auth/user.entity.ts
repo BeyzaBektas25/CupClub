@@ -1,4 +1,3 @@
-
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -34,4 +33,7 @@ export class User {
 
   @CreateDateColumn()
   created_at: Date;
+
+  @Column({ default: true })
+  is_active: boolean;
 }
