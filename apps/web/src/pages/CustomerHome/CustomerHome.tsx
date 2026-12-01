@@ -40,6 +40,25 @@ function CustomerHome() {
     )
     .filter((item): item is BranchProduct => item !== undefined);
 
+  const [toast, setToast] = useState<{
+    message: string;
+    type: "success" | "error";
+  } | null>(null);
+
+  const toastTimerRef = useRef<number | null>(null);
+
+  function showToast(message: string, type: "success" | "error") {
+    setToast({ message, type });
+
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+    }, 3000);
+  }
+
   function toggleFavorite(productId: number) {
     setFavoriteIds((previous) =>
       previous.includes(productId)
@@ -60,7 +79,10 @@ function CustomerHome() {
       const profile = await getCurrentUser(token);
 
       if (!profile.roles.includes("CUSTOMER")) {
-        alert("Sepeti kullanmak için müşteri hesabıyla giriş yapmalısın.");
+        showToast(
+          "Sepeti kullanmak için müşteri hesabıyla giriş yapmalısın.",
+          "error",
+        );
         return;
       }
 
@@ -74,9 +96,12 @@ function CustomerHome() {
         price: Number(item.price),
       });
 
-      alert("Ürün sepete eklendi.");
+      showToast("Ürün sepetine eklendi! ♡", "success");
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Ürün sepete eklenemedi.");
+      showToast(
+        err instanceof Error ? err.message : "Ürün sepete eklenemedi.",
+        "error",
+      );
     }
   }
 
@@ -127,213 +152,218 @@ function CustomerHome() {
     fetchProducts();
   }, []);
 
-  
-return (
-  <div className="customer-home">
-    <CustomerNav />
-    <main>
-      <section className="welcome-section">
-        <div className="welcome-content">
-          <span className="eyebrow">CUPCLUB'A HOŞ GELDİN</span>
-          <h1>
-            Kahvenin
-            <br />
-            en tatlı hali ♡
-          </h1>
-          <p>
-            Sevdiğin lezzetleri keşfet, favori kahveni seç ve CupClub
-            ayrıcalıklarının tadını çıkar.
-          </p>
-          <Link to="/menu" className="primary-button">
-            Menüyü Keşfet
-          </Link>
+  return (
+    <div className="customer-home">
+      {toast && (
+        <div className={`cupclub-toast ${toast.type}`}>
+          <span className="cupclub-toast-icon">
+            {toast.type === "success" ? "✓" : "!"}
+          </span>
+          <span>{toast.message}</span>
         </div>
-
-        <div className="welcome-decoration">
-          <img src={cupclubLogo} alt="CupClub" />
-        </div>
-      </section>
-
-      <section className="branch-section">
-        <div>
-          <span className="section-label">MEVCUT ŞUBEN</span>
-          <h2>{selectedBranchName || "Henüz şube seçilmedi"}</h2>
-          <p>
-            {selectedBranchName
-              ? "Siparişlerini bu şubeden oluşturabilirsin."
-              : "Sana en yakın CupClub şubesini seç."}
-          </p>
-        </div>
-
-        <Link to="/branches" className="secondary-button">
-          {selectedBranchName ? "Şubeyi Değiştir" : "Şube Seç"}
-        </Link>
-      </section>
-
-      <section className="campaign-section">
-        <div className="section-heading">
-          <div>
-            <span className="section-label">SANA ÖZEL FIRSATLAR</span>
-            <h2>Günün Kampanyaları</h2>
+      )}
+      <CustomerNav />
+      <main>
+        <section className="welcome-section">
+          <div className="welcome-content">
+            <span className="eyebrow">CUPCLUB'A HOŞ GELDİN</span>
+            <h1>
+              Kahvenin
+              <br />
+              en tatlı hali ♡
+            </h1>
+            <p>
+              Sevdiğin lezzetleri keşfet, favori kahveni seç ve CupClub
+              ayrıcalıklarının tadını çıkar.
+            </p>
+            <Link to="/menu" className="primary-button">
+              Menüyü Keşfet
+            </Link>
           </div>
-        </div>
 
-        {campaigns.length === 0 ? (
-          <p>Şu anda aktif kampanya bulunmuyor.</p>
-        ) : (
-          <div className="campaign-carousel">
-            <button
-              className="campaign-arrow"
-              onClick={() =>
-                campaignSliderRef.current?.scrollBy({
-                  left: -320,
-                  behavior: "smooth",
-                })
-              }
-              aria-label="Önceki kampanyalar"
-            >
-              ‹
-            </button>
+          <div className="welcome-decoration">
+            <img src={cupclubLogo} alt="CupClub" />
+          </div>
+        </section>
 
-            <div className="campaign-slider" ref={campaignSliderRef}>
-              {campaigns.map((campaign) => (
-                <article className="campaign-card" key={campaign.id}>
-                  <span className="campaign-icon">✦</span>
-                  <h3>{campaign.title}</h3>
-                  <p>{campaign.description}</p>
-                  <span className="campaign-date">
-                    Son gün:{" "}
-                    {new Date(campaign.end_date).toLocaleDateString("tr-TR")}
-                  </span>
-                </article>
-              ))}
+        <section className="branch-section">
+          <div>
+            <span className="section-label">MEVCUT ŞUBEN</span>
+            <h2>{selectedBranchName || "Henüz şube seçilmedi"}</h2>
+            <p>
+              {selectedBranchName
+                ? "Siparişlerini bu şubeden oluşturabilirsin."
+                : "Sana en yakın CupClub şubesini seç."}
+            </p>
+          </div>
+
+          <Link to="/branches" className="secondary-button">
+            {selectedBranchName ? "Şubeyi Değiştir" : "Şube Seç"}
+          </Link>
+        </section>
+
+        <section className="campaign-section">
+          <div className="section-heading">
+            <div>
+              <span className="section-label">SANA ÖZEL FIRSATLAR</span>
+              <h2>Günün Kampanyaları</h2>
+            </div>
+          </div>
+
+          {campaigns.length === 0 ? (
+            <p>Şu anda aktif kampanya bulunmuyor.</p>
+          ) : (
+            <div className="campaign-carousel">
+              <button
+                className="campaign-arrow"
+                onClick={() =>
+                  campaignSliderRef.current?.scrollBy({
+                    left: -320,
+                    behavior: "smooth",
+                  })
+                }
+                aria-label="Önceki kampanyalar"
+              >
+                ‹
+              </button>
+
+              <div className="campaign-slider" ref={campaignSliderRef}>
+                {campaigns.map((campaign) => (
+                  <article className="campaign-card" key={campaign.id}>
+                    <span className="campaign-icon">✦</span>
+                    <h3>{campaign.title}</h3>
+                    <p>{campaign.description}</p>
+                    <span className="campaign-date">
+                      Son gün:{" "}
+                      {new Date(campaign.end_date).toLocaleDateString("tr-TR")}
+                    </span>
+                  </article>
+                ))}
+              </div>
+
+              <button
+                className="campaign-arrow"
+                onClick={() =>
+                  campaignSliderRef.current?.scrollBy({
+                    left: 320,
+                    behavior: "smooth",
+                  })
+                }
+                aria-label="Sonraki kampanyalar"
+              >
+                ›
+              </button>
+            </div>
+          )}
+        </section>
+
+        <section className="popular-section">
+          <div className="section-heading">
+            <div>
+              <span className="section-label">CUPCLUB LEZZETLERİ</span>
+              <h2>Popüler Ürünler</h2>
             </div>
 
-            <button
-              className="campaign-arrow"
-              onClick={() =>
-                campaignSliderRef.current?.scrollBy({
-                  left: 320,
-                  behavior: "smooth",
-                })
-              }
-              aria-label="Sonraki kampanyalar"
-            >
-              ›
-            </button>
-          </div>
-        )}
-      </section>
-
-      <section className="popular-section">
-        <div className="section-heading">
-          <div>
-            <span className="section-label">CUPCLUB LEZZETLERİ</span>
-            <h2>Popüler Ürünler</h2>
+            <Link to="/menu" className="text-link">
+              Tüm menüyü gör →
+            </Link>
           </div>
 
-          <Link to="/menu" className="text-link">
-            Tüm menüyü gör →
-          </Link>
-        </div>
+          {popularProducts.length === 0 ? (
+            <p>Şu anda bu şubede görüntülenebilecek ürün bulunmuyor.</p>
+          ) : (
+            <div className="popular-carousel">
+              <button
+                className="popular-arrow"
+                onClick={() =>
+                  popularSliderRef.current?.scrollBy({
+                    left: -280,
+                    behavior: "smooth",
+                  })
+                }
+                aria-label="Önceki ürünler"
+              >
+                ‹
+              </button>
 
-        {popularProducts.length === 0 ? (
-          <p>Şu anda bu şubede görüntülenebilecek ürün bulunmuyor.</p>
-        ) : (
-          <div className="popular-carousel">
-            <button
-              className="popular-arrow"
-              onClick={() =>
-                popularSliderRef.current?.scrollBy({
-                  left: -280,
-                  behavior: "smooth",
-                })
-              }
-              aria-label="Önceki ürünler"
-            >
-              ‹
-            </button>
+              <div className="popular-slider" ref={popularSliderRef}>
+                {popularProducts.map((item) => (
+                  <article
+                    className="menu-product-card popular-card"
+                    key={item.id}
+                  >
+                    <div className="menu-product-icon">
+                      <button
+                        className={`menu-favorite-button ${
+                          favoriteIds.includes(item.id) ? "is-favorite" : ""
+                        }`}
+                        onClick={() => toggleFavorite(item.id)}
+                        aria-label="Favorilere ekle veya çıkar"
+                      >
+                        {favoriteIds.includes(item.id) ? "♥" : "♡"}
+                      </button>
 
-            <div className="popular-slider" ref={popularSliderRef}>
-              {popularProducts.map((item) => (
-                <article
-                  className="menu-product-card popular-card"
-                  key={item.id}
-                >
-                  <div className="menu-product-icon">
-                    <button
-                      className={`menu-favorite-button ${
-                        favoriteIds.includes(item.id) ? "is-favorite" : ""
-                      }`}
-                      onClick={() => toggleFavorite(item.id)}
-                      aria-label="Favorilere ekle veya çıkar"
-                    >
-                      {favoriteIds.includes(item.id) ? "♥" : "♡"}
-                    </button>
-
-                    {getProductImage(item.product.name) ? (
-                      <img
-                        className="menu-product-image"
-                        src={getProductImage(item.product.name)}
-                        alt={item.product.name}
-                      />
-                    ) : (
-                      <span className="menu-product-placeholder">☕</span>
-                    )}
-                  </div>
-
-                  <div className="menu-product-info">
-                    <h2>{item.product.name}</h2>
-
-                    <div className="menu-allergen-section">
-                      <div className="menu-allergen-heading">
-                        <span className="menu-allergen-icon">⚠</span>
-                        <strong>Alerjen uyarısı</strong>
-                      </div>
-
-                      <p>
-                        {item.product.allergens ||
-                          "Alerjen bilgisi bulunmuyor."}
-                      </p>
+                      {getProductImage(item.product.name) ? (
+                        <img
+                          className="menu-product-image"
+                          src={getProductImage(item.product.name)}
+                          alt={item.product.name}
+                        />
+                      ) : (
+                        <span className="menu-product-placeholder">☕</span>
+                      )}
                     </div>
-                  </div>
 
-                  <div className="menu-product-bottom">
-                    <strong>
-                      {Number(item.price).toFixed(2)} TL
-                    </strong>
+                    <div className="menu-product-info">
+                      <h2>{item.product.name}</h2>
 
-                    <button onClick={() => handleAddToCart(item)}>
-                      Sepete Ekle
-                    </button>
-                  </div>
-                </article>
-              ))}
+                      <div className="menu-allergen-section">
+                        <div className="menu-allergen-heading">
+                          <span className="menu-allergen-icon">⚠</span>
+                          <strong>Alerjen uyarısı</strong>
+                        </div>
+
+                        <p>
+                          {item.product.allergens ||
+                            "Alerjen bilgisi bulunmuyor."}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="menu-product-bottom">
+                      <strong>{Number(item.price).toFixed(2)} TL</strong>
+
+                      <button onClick={() => handleAddToCart(item)}>
+                        Sepete Ekle
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+
+              <button
+                className="popular-arrow"
+                onClick={() =>
+                  popularSliderRef.current?.scrollBy({
+                    left: 280,
+                    behavior: "smooth",
+                  })
+                }
+                aria-label="Sonraki ürünler"
+              >
+                ›
+              </button>
             </div>
+          )}
+        </section>
+      </main>
 
-            <button
-              className="popular-arrow"
-              onClick={() =>
-                popularSliderRef.current?.scrollBy({
-                  left: 280,
-                  behavior: "smooth",
-                })
-              }
-              aria-label="Sonraki ürünler"
-            >
-              ›
-            </button>
-          </div>
-        )}
-      </section>
-    </main>
-
-    <footer className="customer-footer">
-      <img src={cupclubLogo} alt="CupClub" />
-      <p>Kahvenin en tatlı hali ♡</p>
-    </footer>
-  </div>
-);
+      <footer className="customer-footer">
+        <img src={cupclubLogo} alt="CupClub" />
+        <p>Kahvenin en tatlı hali ♡</p>
+      </footer>
+    </div>
+  );
 }
 
 export default CustomerHome;
