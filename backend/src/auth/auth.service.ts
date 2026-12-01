@@ -114,6 +114,12 @@ export class AuthService {
       throw new UnauthorizedException('E-posta veya şifre hatalı.');
     }
 
+    if (user.is_active === false) {
+      throw new UnauthorizedException(
+        'Hesabınız pasif durumda. Giriş yapamazsınız.',
+      );
+    }
+
     const isMatch = await bcrypt.compare(data.password, user.password_hash);
 
     if (!isMatch) {

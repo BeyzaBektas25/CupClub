@@ -726,102 +726,104 @@ function CentralAdmin() {
 
         {!loadingProducts && (
           <div>
-            {products.map((product) => (
-              <article key={product.id}>
-                {editingProductId === product.id ? (
-                  <div>
-                    <h3>Ürün Düzenle</h3>
+            {products
+              .filter((product) => product.id < 4 || product.id > 60)
+              .map((product) => (
+                <article key={product.id}>
+                  {editingProductId === product.id ? (
+                    <div>
+                      <h3>Ürün Düzenle</h3>
 
-                    <label>
-                      Ürün Adı:
-                      <input
-                        value={editProductName}
-                        onChange={(e) => setEditProductName(e.target.value)}
-                      />
-                    </label>
+                      <label>
+                        Ürün Adı:
+                        <input
+                          value={editProductName}
+                          onChange={(e) => setEditProductName(e.target.value)}
+                        />
+                      </label>
 
-                    <label>
-                      Kategori:
-                      <select
-                        value={editProductCategoryId}
-                        onChange={(e) =>
-                          setEditProductCategoryId(e.target.value)
-                        }
+                      <label>
+                        Kategori:
+                        <select
+                          value={editProductCategoryId}
+                          onChange={(e) =>
+                            setEditProductCategoryId(e.target.value)
+                          }
+                        >
+                          {categories.map((category) => (
+                            <option key={category.id} value={category.id}>
+                              {category.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
+                      <label>
+                        Açıklama:
+                        <textarea
+                          value={editProductDescription}
+                          onChange={(e) =>
+                            setEditProductDescription(e.target.value)
+                          }
+                        />
+                      </label>
+
+                      <label>
+                        Alerjen Bilgisi:
+                        <input
+                          value={editProductAllergens}
+                          onChange={(e) =>
+                            setEditProductAllergens(e.target.value)
+                          }
+                        />
+                      </label>
+
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateProduct(product.id)}
+                        disabled={savingProduct}
                       >
-                        {categories.map((category) => (
-                          <option key={category.id} value={category.id}>
-                            {category.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                        {savingProduct
+                          ? "Kaydediliyor..."
+                          : "Değişiklikleri Kaydet"}
+                      </button>
 
-                    <label>
-                      Açıklama:
-                      <textarea
-                        value={editProductDescription}
-                        onChange={(e) =>
-                          setEditProductDescription(e.target.value)
-                        }
-                      />
-                    </label>
+                      <button
+                        type="button"
+                        onClick={() => setEditingProductId(null)}
+                      >
+                        İptal
+                      </button>
+                    </div>
+                  ) : (
+                    <div>
+                      <h3>{product.name}</h3>
+                      <p>Kategori: {product.category.name}</p>
+                      <p>Açıklama: {product.description}</p>
+                      <p>
+                        Alerjen Bilgisi: {product.allergens || "Belirtilmemiş"}
+                      </p>
+                      <p>Durum: {product.is_active ? "Aktif" : "Pasif"}</p>
 
-                    <label>
-                      Alerjen Bilgisi:
-                      <input
-                        value={editProductAllergens}
-                        onChange={(e) =>
-                          setEditProductAllergens(e.target.value)
-                        }
-                      />
-                    </label>
+                      <button
+                        type="button"
+                        onClick={() => handleStartEditProduct(product)}
+                      >
+                        Düzenle
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => handleUpdateProduct(product.id)}
-                      disabled={savingProduct}
-                    >
-                      {savingProduct
-                        ? "Kaydediliyor..."
-                        : "Değişiklikleri Kaydet"}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setEditingProductId(null)}
-                    >
-                      İptal
-                    </button>
-                  </div>
-                ) : (
-                  <div>
-                    <h3>{product.name}</h3>
-                    <p>Kategori: {product.category.name}</p>
-                    <p>Açıklama: {product.description}</p>
-                    <p>
-                      Alerjen Bilgisi: {product.allergens || "Belirtilmemiş"}
-                    </p>
-                    <p>Durum: {product.is_active ? "Aktif" : "Pasif"}</p>
-
-                    <button
-                      type="button"
-                      onClick={() => handleStartEditProduct(product)}
-                    >
-                      Düzenle
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleToggleProductStatus(product)}
-                    >
-                      {product.is_active
-                        ? "Ürünü Pasifleştir"
-                        : "Ürünü Aktifleştir"}
-                    </button>
-                  </div>
-                )}
-              </article>
-            ))}
+                      <button
+                        type="button"
+                        onClick={() => handleToggleProductStatus(product)}
+                      >
+                        {product.is_active
+                          ? "Ürünü Pasifleştir"
+                          : "Ürünü Aktifleştir"}
+                      </button>
+                    </div>
+                  )}
+                </article>
+              ))}
 
             {products.length === 0 && <p>Kayıtlı ürün bulunamadı.</p>}
           </div>

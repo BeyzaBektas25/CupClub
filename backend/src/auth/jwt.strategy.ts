@@ -22,6 +22,23 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException('Geçersiz kullanıcı tokenı.');
     }
 
+    const users = await this.dataSource.query(
+  `SELECT is_active
+   FROM "Users"
+   WHERE id = $1 AND email = $2`,
+  [payload.sub, payload.email],
+);
+
+if (users.length === 0) {
+  throw new UnauthorizedException('Kullanıcı bulunamadı.');
+}
+
+if (!users[0].is_active) {
+  throw new UnauthorizedException(
+    'Hesabınız pasifleştirildi. Lütfen oturumunuzu kapatın.',
+  );
+}
+
     const userRoles = await this.dataSource.query(
       `
       SELECT

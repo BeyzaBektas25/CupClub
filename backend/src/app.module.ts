@@ -12,6 +12,7 @@ import { CampaignsModule } from './campaigns/campaigns.module';
 import { LoyaltyModule } from './loyalty/loyalty.module';
 import { ReportsModule } from './reports/reports.module';
 import { CartModule } from './cart/cart.module';
+import { UsersModule } from './users/users.module';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { CartModule } from './cart/cart.module';
     LoyaltyModule,
     ReportsModule,
     CartModule,
+    UsersModule,
   ],
   controllers: [AppController],
   providers: [AppService],
