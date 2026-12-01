@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getBranchMenu, type BranchProduct } from "../../services/products";
 import { addToCart } from "../../services/cart";
@@ -19,6 +19,25 @@ function Menu() {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  const [toast, setToast] = useState<{
+    message: string;
+    type: "success" | "error";
+  } | null>(null);
+
+  const toastTimerRef = useRef<number | null>(null);
+
+  function showToast(message: string, type: "success" | "error") {
+    setToast({ message, type });
+
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+    }, 3000);
+  }
 
   const firstCategoryRow = [
     "Favoriler",
@@ -57,7 +76,10 @@ function Menu() {
       const profile = await getCurrentUser(token);
 
       if (!profile.roles.includes("CUSTOMER")) {
-        alert("Sepeti kullanmak için müşteri hesabıyla giriş yapmalısın.");
+        showToast(
+          "Sepeti kullanmak için müşteri hesabıyla giriş yapmalısın.",
+          "error",
+        );
         return;
       }
 
@@ -71,9 +93,12 @@ function Menu() {
         price: Number(item.price),
       });
 
-      alert("Ürün sepete eklendi.");
+      showToast("Ürün sepetine eklendi! ♡", "success");
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Ürün sepete eklenemedi.");
+      showToast(
+        err instanceof Error ? err.message : "Ürün sepete eklenemedi.",
+        "error",
+      );
     }
   }
 
@@ -144,34 +169,30 @@ function Menu() {
       try {
         const data = await getBranchMenu(Number(branchId));
         console.log(
-  "Stokta ve fiyatı olan aktif ürün sayısı:",
-  data.filter(
-    (item) =>
-      item.is_in_stock &&
-      item.price !== null &&
-      item.product.is_active,
-  ).length,
-);
+          "Stokta ve fiyatı olan aktif ürün sayısı:",
+          data.filter(
+            (item) =>
+              item.is_in_stock && item.price !== null && item.product.is_active,
+          ).length,
+        );
 
-console.log(
-  "Stokta ama fiyatı olmayan ürün sayısı:",
-  data.filter(
-    (item) =>
-      item.is_in_stock &&
-      item.price === null &&
-      item.product.is_active,
-  ).length,
-);
-console.log("Seçilen şube ID:", branchId);
+        console.log(
+          "Stokta ama fiyatı olmayan ürün sayısı:",
+          data.filter(
+            (item) =>
+              item.is_in_stock && item.price === null && item.product.is_active,
+          ).length,
+        );
+        console.log("Seçilen şube ID:", branchId);
 
-console.table(
-  data.map((item) => ({
-    ürün: item.product.name,
-    kategori: item.product.category.name,
-    fiyat: item.price,
-    stok: item.is_in_stock,
-  })),
-);
+        console.table(
+          data.map((item) => ({
+            ürün: item.product.name,
+            kategori: item.product.category.name,
+            fiyat: item.price,
+            stok: item.is_in_stock,
+          })),
+        );
         const availableProducts = data.filter(
           (item) => item.is_in_stock && item.product.is_active,
         );
@@ -189,6 +210,15 @@ console.table(
 
   return (
     <div className="menu-page">
+      {toast && (
+        <div className={`cupclub-toast ${toast.type}`}>
+          <span className="cupclub-toast-icon">
+            {toast.type === "success" ? "✓" : "!"}
+          </span>
+          <span>{toast.message}</span>
+        </div>
+      )}
+
       <div className="menu-hero">
         <CustomerNav />
 

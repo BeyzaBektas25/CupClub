@@ -328,3 +328,67 @@
     padding: 10px 14px;
   }
 }
+.cupclub-toast {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 260px;
+  max-width: calc(100vw - 32px);
+  padding: 15px 20px;
+  border: 1px solid #E9CCB4;
+  border-radius: 16px;
+  background: #FCF5E9;
+  color: #7A4A2F;
+  box-shadow: 0 8px 24px rgba(122, 74, 47, 0.16);
+  animation: cupclub-toast-in 0.25s ease-out;
+}
+
+.cupclub-toast.success {
+  border-left: 5px solid #7A4A2F;
+}
+
+.cupclub-toast.error {
+  border-left: 5px solid #C65D68;
+}
+
+.cupclub-toast-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #E9CCB4;
+  color: #7A4A2F;
+  font-weight: 700;
+}
+
+.cupclub-toast.error .cupclub-toast-icon {
+  background: #F5DFDF;
+  color: #C65D68;
+}
+
+@keyframes cupclub-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 600px) {
+  .cupclub-toast {
+    top: 16px;
+    right: 16px;
+    left: 16px;
+    min-width: 0;
+  }
+}
