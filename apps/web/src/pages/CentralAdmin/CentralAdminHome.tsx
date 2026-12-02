@@ -1,9 +1,17 @@
 import { useNavigate } from "react-router-dom";
+import { useState } from "react";
 import cupclubLogo from "../../assets/cupclub.logo.jpeg";
 import "./CentralAdmin.css";
 
 function CentralAdminHome() {
   const navigate = useNavigate();
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+
+  const handleLogout = () => {
+    sessionStorage.removeItem("access_token");
+    sessionStorage.removeItem("selectedBranchName");
+    navigate("/login");
+  };
 
   const sections = [
     {
@@ -34,7 +42,6 @@ function CentralAdminHome() {
       options: [
         { title: "Yeni Kampanya Oluştur", path: "/central/campaigns" },
         { title: "Mevcut Kampanyaları Görüntüle", path: "/central/campaigns" },
-        
       ],
     },
     {
@@ -48,7 +55,47 @@ function CentralAdminHome() {
   ];
 
   return (
-    <div className="central-admin">
+    <div className="central-admin" style={{ position: "relative" }}>
+      <button
+        type="button"
+        onClick={() => setShowLogoutConfirm(true)}
+        style={{
+          position: "absolute",
+          top: "20px",
+          right: "40px",
+        }}
+      >
+        Çıkış Yap
+      </button>
+      {showLogoutConfirm && (
+        <div
+          style={{
+            position: "absolute",
+            top: "65px",
+            right: "20px",
+            backgroundColor: "#ECCAB9",
+            padding: "16px",
+            borderRadius: "10px",
+            zIndex: 10,
+          }}
+        >
+          <p style={{ marginBottom: "16px" }}>
+            Çıkış yapmak istediğinize emin misiniz?
+          </p>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            style={{ marginRight: "10px" }}
+          >
+            Çıkış Yap
+          </button>
+
+          <button type="button" onClick={() => setShowLogoutConfirm(false)}>
+            İptal
+          </button>
+        </div>
+      )}
       <div className="central-admin-header">
         <img
           src={cupclubLogo}
