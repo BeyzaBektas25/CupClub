@@ -1,4 +1,3 @@
-
 import {
   BadRequestException,
   Injectable,
@@ -7,11 +6,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 
-import {
-  Campaign,
-  CampaignRule,
-  Coupon,
-} from './campaign.entity';
+import { Campaign, CampaignRule, Coupon } from './campaign.entity';
 import { CouponRedemption } from '../orders/coupon-redemption.entity';
 import { CreateCampaignDto } from './dto/create-campaign.dto';
 
@@ -19,6 +14,7 @@ import { BranchProduct } from '../catalog/branch-product.entity';
 import { Product } from '../catalog/product.entity';
 import { ProductOptionGroup } from '../catalog/product-option-group.entity';
 import { BranchOptionPrice } from '../catalog/branch-option-price.entity';
+import { AuthService } from '../auth/auth.service';
 
 interface EvaluationItem {
   productId: number;
@@ -72,6 +68,7 @@ export class CampaignsService {
     private readonly branchOptionPriceRepo: Repository<BranchOptionPrice>,
 
     private readonly dataSource: DataSource,
+    private readonly authService: AuthService,
   ) {}
 
   async getActiveCampaigns(branchId?: number): Promise<Campaign[]> {
@@ -104,9 +101,7 @@ export class CampaignsService {
     const ruleValue = dto.rule_value.trim();
 
     if (!ruleValue) {
-      throw new BadRequestException(
-        'Kampanya kural değeri boş olamaz.',
-      );
+      throw new BadRequestException('Kampanya kural değeri boş olamaz.');
     }
 
     const numericRuleTypes = [
@@ -173,9 +168,7 @@ export class CampaignsService {
       Number.isNaN(endDate.getTime()) ||
       endDate <= startDate
     ) {
-      throw new BadRequestException(
-        'Kampanya tarih aralığı geçersiz.',
-      );
+      throw new BadRequestException('Kampanya tarih aralığı geçersiz.');
     }
 
     return this.dataSource.transaction(async (manager) => {
@@ -210,9 +203,7 @@ export class CampaignsService {
       });
 
       if (!createdCampaign) {
-        throw new NotFoundException(
-          'Oluşturulan kampanya bulunamadı.',
-        );
+        throw new NotFoundException('Oluşturulan kampanya bulunamadı.');
       }
 
       return createdCampaign;
@@ -231,13 +222,9 @@ export class CampaignsService {
       hourCycle: 'h23',
     }).formatToParts(date);
 
-    const weekdayText = parts.find(
-      (part) => part.type === 'weekday',
-    )?.value;
+    const weekdayText = parts.find((part) => part.type === 'weekday')?.value;
 
-    const hour = Number(
-      parts.find((part) => part.type === 'hour')?.value ?? 0,
-    );
+    const hour = Number(parts.find((part) => part.type === 'hour')?.value ?? 0);
 
     const minute = Number(
       parts.find((part) => part.type === 'minute')?.value ?? 0,
@@ -276,15 +263,10 @@ export class CampaignsService {
     return value
       .split(',')
       .map((part) => Number(part.trim()))
-      .filter(
-        (value) => Number.isInteger(value) && value > 0,
-      );
+      .filter((value) => Number.isInteger(value) && value > 0);
   }
 
-  private isCampaignTimeValid(
-    campaign: Campaign,
-    now: Date,
-  ): boolean {
+  private isCampaignTimeValid(campaign: Campaign, now: Date): boolean {
     const weekdayRule = this.getRule(campaign, 'WEEKDAYS');
 
     if (weekdayRule) {
@@ -307,11 +289,9 @@ export class CampaignsService {
         return false;
       }
 
-      const startMinutes =
-        Number(match[1]) * 60 + Number(match[2]);
+      const startMinutes = Number(match[1]) * 60 + Number(match[2]);
 
-      const endMinutes =
-        Number(match[3]) * 60 + Number(match[4]);
+      const endMinutes = Number(match[3]) * 60 + Number(match[4]);
 
       const { minutes } = this.getIstanbulDateParts(now);
 
@@ -328,9 +308,7 @@ export class CampaignsService {
     items: EvaluationItem[],
   ): Promise<PriceResult> {
     if (!Number.isInteger(branchId) || branchId <= 0) {
-      throw new BadRequestException(
-        'Geçerli bir şube seçilmelidir.',
-      );
+      throw new BadRequestException('Geçerli bir şube seçilmelidir.');
     }
 
     if (!items?.length) {
@@ -347,9 +325,7 @@ export class CampaignsService {
         !Number.isInteger(item.quantity) ||
         item.quantity <= 0
       ) {
-        throw new BadRequestException(
-          'Sepet ürün bilgileri geçersiz.',
-        );
+        throw new BadRequestException('Sepet ürün bilgileri geçersiz.');
       }
 
       const branchProduct = await this.branchProductRepo.findOne({
@@ -401,8 +377,7 @@ export class CampaignsService {
       }[] = [];
 
       for (const group of groups) {
-        const groupOptionIds =
-          group.options?.map((option) => option.id) ?? [];
+        const groupOptionIds = group.options?.map((option) => option.id) ?? [];
 
         const selectedInGroup = optionIds.filter((id) =>
           groupOptionIds.includes(id),
@@ -418,23 +393,18 @@ export class CampaignsService {
         }
 
         for (const optionId of selectedInGroup) {
-          const option = group.options.find(
-            (entry) => entry.id === optionId,
-          );
+          const option = group.options.find((entry) => entry.id === optionId);
 
           if (!option) {
-            throw new BadRequestException(
-              'Ürün seçeneği bulunamadı.',
-            );
+            throw new BadRequestException('Ürün seçeneği bulunamadı.');
           }
 
-          const branchOptionPrice =
-            await this.branchOptionPriceRepo.findOne({
-              where: {
-                branch_id: branchId,
-                option_id: optionId,
-              },
-            });
+          const branchOptionPrice = await this.branchOptionPriceRepo.findOne({
+            where: {
+              branch_id: branchId,
+              option_id: optionId,
+            },
+          });
 
           selectedOptions.push({
             optionId,
@@ -452,9 +422,7 @@ export class CampaignsService {
       );
 
       if (optionIds.some((id) => !knownOptionIds.has(id))) {
-        throw new BadRequestException(
-          'Seçilen seçenek bu ürüne ait değil.',
-        );
+        throw new BadRequestException('Seçilen seçenek bu ürüne ait değil.');
       }
 
       const unitPrice = Number(branchProduct.price);
@@ -464,8 +432,7 @@ export class CampaignsService {
         0,
       );
 
-      const lineTotal =
-        (unitPrice + optionsTotal) * item.quantity;
+      const lineTotal = (unitPrice + optionsTotal) * item.quantity;
 
       pricedItems.push({
         productId: item.productId,
@@ -493,15 +460,9 @@ export class CampaignsService {
       return 0;
     }
 
-    const percentRule = this.getRule(
-      campaign,
-      'DISCOUNT_PERCENT',
-    );
+    const percentRule = this.getRule(campaign, 'DISCOUNT_PERCENT');
 
-    const fixedRule = this.getRule(
-      campaign,
-      'DISCOUNT_FIXED',
-    );
+    const fixedRule = this.getRule(campaign, 'DISCOUNT_FIXED');
 
     if (!percentRule && !fixedRule) {
       return 0;
@@ -509,20 +470,12 @@ export class CampaignsService {
 
     let eligibleTotal = cartTotal;
 
-    const categoryRule = this.getRule(
-      campaign,
-      'CATEGORY_IDS',
-    );
+    const categoryRule = this.getRule(campaign, 'CATEGORY_IDS');
 
-    const optionRule = this.getRule(
-      campaign,
-      'OPTION_IDS',
-    );
+    const optionRule = this.getRule(campaign, 'OPTION_IDS');
 
     if (categoryRule) {
-      const categoryIds = this.parseIds(
-        categoryRule.rule_value,
-      );
+      const categoryIds = this.parseIds(categoryRule.rule_value);
 
       eligibleTotal = items
         .filter((item) => categoryIds.includes(item.categoryId))
@@ -531,9 +484,7 @@ export class CampaignsService {
       const optionIds = this.parseIds(optionRule.rule_value);
 
       eligibleTotal = items
-        .filter((item) =>
-          item.optionIds.some((id) => optionIds.includes(id)),
-        )
+        .filter((item) => item.optionIds.some((id) => optionIds.includes(id)))
         .reduce((sum, item) => sum + item.lineTotal, 0);
     }
 
@@ -544,33 +495,20 @@ export class CampaignsService {
     if (percentRule) {
       const percent = Number(percentRule.rule_value);
 
-      if (
-        !Number.isFinite(percent) ||
-        percent <= 0 ||
-        percent > 100
-      ) {
+      if (!Number.isFinite(percent) || percent <= 0 || percent > 100) {
         return 0;
       }
 
-      return this.roundMoney(
-        (eligibleTotal * percent) / 100,
-      );
+      return this.roundMoney((eligibleTotal * percent) / 100);
     }
 
-    const fixedAmount = Number(
-      fixedRule?.rule_value ?? 0,
-    );
+    const fixedAmount = Number(fixedRule?.rule_value ?? 0);
 
-    if (
-      !Number.isFinite(fixedAmount) ||
-      fixedAmount <= 0
-    ) {
+    if (!Number.isFinite(fixedAmount) || fixedAmount <= 0) {
       return 0;
     }
 
-    return this.roundMoney(
-      Math.min(fixedAmount, eligibleTotal),
-    );
+    return this.roundMoney(Math.min(fixedAmount, eligibleTotal));
   }
 
   async evaluateCart(
@@ -595,15 +533,12 @@ export class CampaignsService {
 
     const serverCartTotal = pricing.cartTotal;
 
-    const activeCampaigns = await this.getActiveCampaigns(
-      context.branchId,
-    );
+    const activeCampaigns = await this.getActiveCampaigns(context.branchId);
 
     let selectedCampaign: Campaign | null = null;
     let isCoupon = false;
 
-    const normalizedCouponCode =
-      couponCode?.trim().toUpperCase();
+    const normalizedCouponCode = couponCode?.trim().toUpperCase();
 
     if (normalizedCouponCode) {
       const coupon = await this.couponRepo.findOne({
@@ -619,15 +554,11 @@ export class CampaignsService {
       });
 
       if (!coupon) {
-        throw new BadRequestException(
-          'Kupon kodu geçersiz veya pasif.',
-        );
+        throw new BadRequestException('Kupon kodu geçersiz veya pasif.');
       }
 
       if (coupon.used_count >= coupon.usage_limit) {
-        throw new BadRequestException(
-          'Kupon kullanım limiti dolmuştur.',
-        );
+        throw new BadRequestException('Kupon kullanım limiti dolmuştur.');
       }
 
       if (!userId) {
@@ -636,32 +567,26 @@ export class CampaignsService {
         );
       }
 
-      const existingRedemption =
-        await this.couponRedemptionRepo.findOne({
-          where: {
-            coupon_id: coupon.id,
-            user_id: userId,
-          },
-        });
+      const existingRedemption = await this.couponRedemptionRepo.findOne({
+        where: {
+          coupon_id: coupon.id,
+          user_id: userId,
+        },
+      });
 
       if (existingRedemption) {
-        throw new BadRequestException(
-          'Bu kuponu daha önce kullanmışsınız.',
-        );
+        throw new BadRequestException('Bu kuponu daha önce kullanmışsınız.');
       }
 
       const couponCampaign = coupon.campaign;
 
       if (!couponCampaign) {
-        throw new BadRequestException(
-          'Kupona bağlı kampanya bulunamadı.',
-        );
+        throw new BadRequestException('Kupona bağlı kampanya bulunamadı.');
       }
 
       selectedCampaign =
-        activeCampaigns.find(
-          (campaign) => campaign.id === couponCampaign.id,
-        ) ?? null;
+        activeCampaigns.find((campaign) => campaign.id === couponCampaign.id) ??
+        null;
 
       if (!selectedCampaign) {
         throw new BadRequestException(
@@ -679,9 +604,7 @@ export class CampaignsService {
       });
 
       const couponCampaignIds = new Set(
-        couponCampaigns.map(
-          (coupon) => coupon.campaign_id,
-        ),
+        couponCampaigns.map((coupon) => coupon.campaign_id),
       );
 
       for (const campaign of activeCampaigns) {
@@ -693,10 +616,7 @@ export class CampaignsService {
           continue;
         }
 
-        if (
-          serverCartTotal <
-          Number(campaign.min_cart_amount ?? 0)
-        ) {
+        if (serverCartTotal < Number(campaign.min_cart_amount ?? 0)) {
           continue;
         }
 
@@ -731,10 +651,7 @@ export class CampaignsService {
       };
     }
 
-    if (
-      serverCartTotal <
-      Number(selectedCampaign.min_cart_amount ?? 0)
-    ) {
+    if (serverCartTotal < Number(selectedCampaign.min_cart_amount ?? 0)) {
       throw new BadRequestException(
         `Bu kampanyadan yararlanmak için sepet tutarı en az ${Number(
           selectedCampaign.min_cart_amount,
@@ -743,9 +660,7 @@ export class CampaignsService {
     }
 
     if (!this.isCampaignTimeValid(selectedCampaign, now)) {
-      throw new BadRequestException(
-        'Bu kampanya şu anda geçerli değildir.',
-      );
+      throw new BadRequestException('Bu kampanya şu anda geçerli değildir.');
     }
 
     const discountAmount = this.calculateCampaignDiscount(
@@ -781,9 +696,66 @@ export class CampaignsService {
     };
   }
 
-  private roundMoney(value: number): number {
-    return (
-      Math.round((value + Number.EPSILON) * 100) / 100
+  async removeCampaign(
+    id: number,
+    userId: number,
+    password: string,
+  ): Promise<void> {
+    // Önce kampanyanın varlığını kontrol et.
+    const campaign = await this.campaignRepo.findOne({
+      where: { id },
+    });
+
+    if (!campaign) {
+      throw new NotFoundException('Kampanya bulunamadı.');
+    }
+
+    // Yönetici şifresini doğrula.
+    await this.authService.verifyPassword(userId, password);
+
+    // Kampanya geçmiş siparişlerde kullanılmış mı?
+    const orders = await this.dataSource.query(
+      'SELECT id FROM "Orders" WHERE campaign_id = $1 LIMIT 1',
+      [id],
     );
+
+    if (orders.length > 0) {
+      throw new BadRequestException(
+        'Bu kampanya geçmiş siparişlerde kullanıldığı için silinemez.',
+      );
+    }
+
+    // Kampanyaya ait kuponlar kullanılmış mı?
+    const redemptions = await this.dataSource.query(
+      `SELECT cr.id
+     FROM "CouponRedemptions" cr
+     INNER JOIN "Coupons" c ON c.id = cr.coupon_id
+     WHERE c.campaign_id = $1
+     LIMIT 1`,
+      [id],
+    );
+
+    if (redemptions.length > 0) {
+      throw new BadRequestException(
+        'Bu kampanyaya ait kuponlar kullanıldığı için kampanya silinemez.',
+      );
+    }
+
+    // Kullanılmamış kampanyayı ve bağlı kayıtlarını kalıcı sil.
+    await this.dataSource.transaction(async (manager) => {
+      await manager.getRepository(CampaignRule).delete({
+        campaign_id: id,
+      });
+
+      await manager.getRepository(Coupon).delete({
+        campaign_id: id,
+      });
+
+      await manager.getRepository(Campaign).delete(id);
+    });
+  }
+
+  private roundMoney(value: number): number {
+    return Math.round((value + Number.EPSILON) * 100) / 100;
   }
 }

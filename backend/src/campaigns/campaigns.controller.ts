@@ -1,8 +1,10 @@
-
 import {
   Controller,
   Get,
   Post,
+  Delete,
+  Param,
+  ParseIntPipe,
   Body,
   Query,
   UseGuards,
@@ -113,33 +115,22 @@ class EvaluateCampaignDto {
 @ApiTags('Campaigns')
 @Controller('campaigns')
 export class CampaignsController {
-  constructor(
-    private readonly campaignsService: CampaignsService,
-  ) {}
+  constructor(private readonly campaignsService: CampaignsService) {}
 
   @Get()
   @ApiOperation({ summary: 'Aktif kampanyaları listele' })
-  async getActiveCampaigns(
-    @Query('branchId') branchId?: string,
-  ) {
+  async getActiveCampaigns(@Query('branchId') branchId?: string) {
     let parsedBranchId: number | undefined;
 
     if (branchId !== undefined) {
       parsedBranchId = Number(branchId);
 
-      if (
-        !Number.isInteger(parsedBranchId) ||
-        parsedBranchId <= 0
-      ) {
-        throw new BadRequestException(
-          'Geçersiz şube bilgisi.',
-        );
+      if (!Number.isInteger(parsedBranchId) || parsedBranchId <= 0) {
+        throw new BadRequestException('Geçersiz şube bilgisi.');
       }
     }
 
-    return this.campaignsService.getActiveCampaigns(
-      parsedBranchId,
-    );
+    return this.campaignsService.getActiveCampaigns(parsedBranchId);
   }
 
   @Post()
@@ -147,10 +138,20 @@ export class CampaignsController {
   @Roles('CENTRAL_ADMIN')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Yeni kampanya oluştur' })
-  async createCampaign(
-    @Body() data: CreateCampaignDto,
-  ) {
+  async createCampaign(@Body() data: CreateCampaignDto) {
     return this.campaignsService.createCampaign(data);
+  }
+
+  @Delete(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('CENTRAL_ADMIN')
+  @ApiBearerAuth()
+  removeCampaign(
+    @Param('id', ParseIntPipe) id: number,
+    @Body('password') password: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.campaignsService.removeCampaign(id, req.user.id, password);
   }
 
   @Post('evaluate')
@@ -166,22 +167,12 @@ export class CampaignsController {
     @Body() body: EvaluateCampaignDto,
     @Req() request: AuthenticatedRequest,
   ) {
-    if (
-      !Number.isInteger(body.branchId) ||
-      body.branchId <= 0
-    ) {
-      throw new BadRequestException(
-        'Geçerli bir şube seçilmelidir.',
-      );
+    if (!Number.isInteger(body.branchId) || body.branchId <= 0) {
+      throw new BadRequestException('Geçerli bir şube seçilmelidir.');
     }
 
-    if (
-      !Array.isArray(body.items) ||
-      body.items.length === 0
-    ) {
-      throw new BadRequestException(
-        'Sepet ürünleri gönderilmelidir.',
-      );
+    if (!Array.isArray(body.items) || body.items.length === 0) {
+      throw new BadRequestException('Sepet ürünleri gönderilmelidir.');
     }
 
     if (
@@ -189,9 +180,7 @@ export class CampaignsController {
       !Number.isFinite(body.cartTotal) ||
       body.cartTotal < 0
     ) {
-      throw new BadRequestException(
-        'Geçersiz sepet tutarı.',
-      );
+      throw new BadRequestException('Geçersiz sepet tutarı.');
     }
 
     return this.campaignsService.evaluateCart(
