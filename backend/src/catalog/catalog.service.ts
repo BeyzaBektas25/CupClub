@@ -46,21 +46,20 @@ export class CatalogService {
   }
 
   getBranchMenu(branchId: number) {
-    return this.branchProductRepo.find({
-      where: {
-        branch_id: branchId,
-        is_in_stock: true,
-        product: {
-          is_active: true,
-        },
+  return this.branchProductRepo.find({
+    where: {
+      branch_id: branchId,
+      product: {
+        is_active: true,
       },
-      relations: {
-        product: {
-          category: true,
-        },
+    },
+    relations: {
+      product: {
+        category: true,
       },
-    });
-  }
+    },
+  });
+}
 
   async getProductOptions(branchId: number, productId: number) {
     const groups = await this.optionGroupRepo.find({
