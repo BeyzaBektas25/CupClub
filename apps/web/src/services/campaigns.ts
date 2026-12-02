@@ -48,3 +48,14 @@ export function createCampaign(data: CreateCampaignData, token: string) {
     body: data,
   });
 }
+export function deleteCampaign(
+  token: string,
+  id: number,
+  password: string,
+) {
+  return apiRequest(`/campaigns/${id}`, {
+    method: "DELETE",
+    token,
+    body: { password },
+  });
+}
