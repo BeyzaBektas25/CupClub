@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Body,
+  Req,
   Patch,
   Delete,
   Param,
@@ -54,8 +55,13 @@ updateStaffStatus(
   return this.usersService.updateStaffStatus(id, dto.is_active);
 }
   @Delete(':id')
-  @ApiOperation({ summary: 'Şube personelini kalıcı olarak siler' })
-  deleteStaff(@Param('id', ParseIntPipe) id: number) {
-    return this.usersService.deleteStaff(id);
-  }
+@ApiBearerAuth()
+@ApiOperation({ summary: 'Yönetici şifresiyle şube personelini kalıcı olarak siler' })
+deleteStaff(
+  @Param('id', ParseIntPipe) id: number,
+  @Body('password') password: string,
+  @Req() req: { user: { id: number } },
+) {
+  return this.usersService.deleteStaff(id, req.user.id, password);
+}
 }

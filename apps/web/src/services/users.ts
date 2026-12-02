@@ -70,10 +70,15 @@ export function updateStaffStatus(
   });
 }
 
-// Personeli siler.
-export function deleteStaff(token: string, id: number) {
+// Personeli yönetici şifresiyle siler.
+export function deleteStaff(
+  token: string,
+  id: number,
+  password: string,
+) {
   return apiRequest(`/users/${id}`, {
     method: "DELETE",
     token,
+    body: JSON.stringify({ password }),
   });
 }
