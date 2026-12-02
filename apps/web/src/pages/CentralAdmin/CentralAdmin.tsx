@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import "./CentralAdmin.css";
 import {
   getBranches,
   createBranch,
@@ -17,6 +18,7 @@ import {
 import { apiRequest } from "../../services/api";
 import { getCampaigns, type Campaign } from "../../services/campaigns";
 import { createCampaign } from "../../services/campaigns";
+import cupclubLogo from "../../assets/cupclub.logo.jpeg";
 import {
   getStaff,
   createStaff,
@@ -27,50 +29,111 @@ import {
 } from "../../services/users";
 
 function CentralAdmin() {
+  // ==========================================
+  // GENEL ŞUBE BİLGİLERİ
+  // ==========================================
+
+  // Sistemde kayıtlı şubeler
   const [branches, setBranches] = useState<Branch[]>([]);
+
+  // Şubeler yüklenirken kullanılan durum
   const [loading, setLoading] = useState(true);
+
+  // Genel hata mesajları
   const [error, setError] = useState("");
 
+  // ==========================================
+  // ÜRÜN YÖNETİMİ
+  // ==========================================
+
+  // Sistemdeki ürünlerin listesi
   const [products, setProducts] = useState<Product[]>([]);
+
+  // Ürünler yükleniyor mu?
   const [loadingProducts, setLoadingProducts] = useState(true);
 
+  // Ürün kategorilerinin listesi
   const [categories, setCategories] = useState<Category[]>([]);
+
+  // Kategoriler yükleniyor mu?
   const [loadingCategories, setLoadingCategories] = useState(true);
 
+  // Yeni ürün ekleme formunun açık/kapalı durumu
   const [showProductForm, setShowProductForm] = useState(false);
+
+  // Yeni ürün formundaki alanlar
   const [productName, setProductName] = useState("");
   const [productCategoryId, setProductCategoryId] = useState("");
   const [productDescription, setProductDescription] = useState("");
   const [productAllergens, setProductAllergens] = useState("");
 
+  // Düzenlenmekte olan ürünün ID'si
   const [editingProductId, setEditingProductId] = useState<number | null>(null);
+
+  // Ürün düzenleme formundaki alanlar
   const [editProductName, setEditProductName] = useState("");
   const [editProductCategoryId, setEditProductCategoryId] = useState("");
   const [editProductDescription, setEditProductDescription] = useState("");
   const [editProductAllergens, setEditProductAllergens] = useState("");
+
+  // Ürün değişiklikleri kaydediliyor mu?
   const [savingProduct, setSavingProduct] = useState(false);
 
+  // ==========================================
+  // ŞUBE YÖNETİMİ
+  // ==========================================
+
+  // Yeni şube ekleme formunun açık/kapalı durumu
   const [showBranchForm, setShowBranchForm] = useState(false);
+
+  // Yeni şube formundaki bilgiler
   const [branchName, setBranchName] = useState("");
   const [branchAddress, setBranchAddress] = useState("");
   const [branchLatitude, setBranchLatitude] = useState("");
   const [branchLongitude, setBranchLongitude] = useState("");
   const [branchWorkingHours, setBranchWorkingHours] = useState("");
 
+  // Silinmek üzere seçilen şubenin ID'si
   const [deletingBranchId, setDeletingBranchId] = useState<number | null>(null);
+
+  // Şube silme işlemi için yönetici şifresi
   const [deletePassword, setDeletePassword] = useState("");
 
+  // ==========================================
+  // FİYAT VE STOK YÖNETİMİ
+  // ==========================================
+
+  // İşlem yapılacak şubenin ID'si
   const [selectedBranchId, setSelectedBranchId] = useState("");
+
+  // Seçilen şubeye ait ürün ve stok bilgileri
   const [branchProducts, setBranchProducts] = useState<any[]>([]);
+
+  // Şube ürünleri yükleniyor mu?
   const [loadingBranchProducts, setLoadingBranchProducts] = useState(false);
+
+  // Ürünlerin düzenlenen fiyatları
   const [priceInputs, setPriceInputs] = useState<Record<number, string>>({});
+
+  // Güncellenmekte olan ürünün ID'si
   const [updatingProductId, setUpdatingProductId] = useState<number | null>(
     null,
   );
+
+  // ==========================================
+  // KAMPANYA YÖNETİMİ
+  // ==========================================
+
+  // Kampanyaların listesi
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+
+  // Kampanyalar yükleniyor mu?
   const [loadingCampaigns, setLoadingCampaigns] = useState(true);
 
+  // Yeni kampanya formunun açık/kapalı durumu
   const [showCampaignForm, setShowCampaignForm] = useState(false);
+
+  // Kampanya formundaki bilgiler
   const [campaignTitle, setCampaignTitle] = useState("");
   const [campaignDescription, setCampaignDescription] = useState("");
   const [campaignType, setCampaignType] = useState("DISCOUNT_PERCENT");
@@ -82,16 +145,30 @@ function CentralAdmin() {
   const [campaignEndDate, setCampaignEndDate] = useState("");
   const [campaignCanCombine, setCampaignCanCombine] = useState(false);
   const [campaignIsActive, setCampaignIsActive] = useState(true);
+
+  // Kampanya oluşturuluyor mu?
   const [creatingCampaign, setCreatingCampaign] = useState(false);
 
-    // Personel yönetimi
+  // ==========================================
+  // PERSONEL YÖNETİMİ
+  // ==========================================
+
+  // Personel listesi
   const [staff, setStaff] = useState<Staff[]>([]);
+
+  // Personeller yükleniyor mu?
   const [loadingStaff, setLoadingStaff] = useState(true);
+
+  // Personel işlemleriyle ilgili hata mesajı
   const [staffError, setStaffError] = useState("");
 
+  // Yeni personel formunun açık/kapalı durumu
   const [showStaffForm, setShowStaffForm] = useState(false);
+
+  // Düzenlenmekte olan personelin ID'si
   const [editingStaffId, setEditingStaffId] = useState<number | null>(null);
 
+  // Personel formundaki bilgiler
   const [staffFirstName, setStaffFirstName] = useState("");
   const [staffLastName, setStaffLastName] = useState("");
   const [staffEmail, setStaffEmail] = useState("");
@@ -99,9 +176,15 @@ function CentralAdmin() {
   const [staffPassword, setStaffPassword] = useState("");
   const [staffBranchId, setStaffBranchId] = useState("");
 
+  // Personel kaydediliyor mu?
   const [savingStaff, setSavingStaff] = useState(false);
-  const [updatingStaffStatusId, setUpdatingStaffStatusId] =
-    useState<number | null>(null);
+
+  // Durumu güncellenen personelin ID'si
+  const [updatingStaffStatusId, setUpdatingStaffStatusId] = useState<
+    number | null
+  >(null);
+
+  // Silinmekte olan personelin ID'si
   const [deletingStaffId, setDeletingStaffId] = useState<number | null>(null);
 
   // Şubeleri yükle
@@ -128,7 +211,7 @@ function CentralAdmin() {
     loadBranches();
   }, []);
 
-    useEffect(() => {
+  useEffect(() => {
     async function loadStaff() {
       const token = sessionStorage.getItem("access_token");
 
@@ -309,7 +392,6 @@ function CentralAdmin() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Şube oluşturulamadı.");
     }
-    
   }
   async function handleSaveStaff(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -374,7 +456,7 @@ function CentralAdmin() {
     }
   }
 
-    async function handleToggleStaffStatus(person: Staff) {
+  async function handleToggleStaffStatus(person: Staff) {
     const token = sessionStorage.getItem("access_token");
 
     if (!token) {
@@ -392,16 +474,12 @@ function CentralAdmin() {
 
       setStaff((currentStaff) =>
         currentStaff.map((item) =>
-          item.id === person.id
-            ? { ...item, is_active: newStatus }
-            : item,
+          item.id === person.id ? { ...item, is_active: newStatus } : item,
         ),
       );
     } catch (err) {
       setStaffError(
-        err instanceof Error
-          ? err.message
-          : "Personel durumu güncellenemedi.",
+        err instanceof Error ? err.message : "Personel durumu güncellenemedi.",
       );
     } finally {
       setUpdatingStaffStatusId(null);
@@ -426,7 +504,18 @@ function CentralAdmin() {
       setDeletingStaffId(id);
       setStaffError("");
 
-      await deleteStaff(token, id);
+      const password = window.prompt(
+        "Personeli silmek için yönetici şifrenizi girin:",
+      );
+
+      if (password === null) return;
+
+      if (!password.trim()) {
+        setStaffError("Yönetici şifresi boş bırakılamaz.");
+        return;
+      }
+
+      await deleteStaff(token, id, password);
 
       const updatedStaff = await getStaff(token);
       setStaff(updatedStaff);
@@ -707,9 +796,19 @@ function CentralAdmin() {
   };
 
   return (
-    <div>
-      <h1>Merkezi Yönetim Paneli</h1>
-      <p>CupClub işletme yönetimi</p>
+    <div className="central-admin">
+      <div className="central-admin-header">
+        <img
+          src={cupclubLogo}
+          alt="CupClub Logo"
+          className="central-admin-logo"
+        />
+
+        <div>
+          <h1>Merkezi Yönetim Paneli</h1>
+          <p>CupClub işletme yönetimi</p>
+        </div>
+      </div>
 
       {error && <p>{error}</p>}
 
@@ -1255,7 +1354,9 @@ function CentralAdmin() {
         {showStaffForm && (
           <form onSubmit={handleSaveStaff}>
             <h3>
-              {editingStaffId !== null ? "Personel Bilgilerini Düzenle" : "Yeni Personel"}
+              {editingStaffId !== null
+                ? "Personel Bilgilerini Düzenle"
+                : "Yeni Personel"}
             </h3>
 
             <label>Ad</label>
@@ -1389,7 +1490,6 @@ function CentralAdmin() {
           </div>
         )}
       </section>
-
     </div>
   );
 }

@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { Routes, Route, Navigate, useNavigate } from "react-router-dom";
 
@@ -19,6 +18,13 @@ import About from "./pages/About/About";
 import Favorites from "./pages/Favorites/Favorites";
 import BranchProfile from "./pages/BranchProfile/BranchProfile";
 import RewardQR from "./pages/RewardQR/RewardQR";
+import CentralAdminHome from "./pages/CentralAdmin/CentralAdminHome";
+import BranchManagement from "./pages/CentralAdmin/BranchManagement";
+import ProductManagement from "./pages/CentralAdmin/ProductManagement";
+import PricingManagement from "./pages/CentralAdmin/PricingManagement";
+import CampaignManagement from "./pages/CentralAdmin/CampaignManagement";
+import StaffManagement from "./pages/CentralAdmin/StaffManagement";
+
 
 function App() {
   const navigate = useNavigate();
@@ -31,13 +37,13 @@ function App() {
 
     window.addEventListener(
       "staff-account-deactivated",
-      handleAccountDeactivated
+      handleAccountDeactivated,
     );
 
     return () => {
       window.removeEventListener(
         "staff-account-deactivated",
-        handleAccountDeactivated
+        handleAccountDeactivated,
       );
     };
   }, []);
@@ -80,11 +86,17 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/branch/orders" element={<BranchOrders />} />
-        <Route path="/central" element={<CentralAdmin />} />
+        <Route path="/central" element={<CentralAdminHome />} />
+        <Route path="/central/branches" element={<BranchManagement />} />
+        <Route path="/central/legacy" element={<CentralAdmin />} />
         <Route path="/customer" element={<CustomerHome />} />
         <Route path="/branches" element={<BranchSelection />} />
         <Route path="/menu" element={<Menu />} />
         <Route path="/branch/reward-qr" element={<RewardQR />} />
+        <Route path="/central/products" element={<ProductManagement />} />
+        <Route path="/central/pricing" element={<PricingManagement />} />
+        <Route path="/central/campaigns" element={<CampaignManagement />} />
+        <Route path="/central/staff" element={<StaffManagement />} />
       </Routes>
 
       {accountDeactivated && (
